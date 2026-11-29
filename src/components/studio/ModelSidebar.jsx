@@ -100,17 +100,9 @@ function NodeRow({
           aria-label={`${node.visible ? "Hide" : "Show"} ${node.name || node.type}`}
           onClick={(event) => {
             event.stopPropagation();
+            // The page owns visibility (and drops hidden objects from the
+            // selection), so the inspector and this tree never disagree.
             onToggleNode(node);
-            // A hidden object must never stay selected, otherwise it can be
-            // dragged around while invisible.
-            if (!node.visible) {
-              for (let current = selected; current; current = current.parent) {
-                if (current === node) {
-                  onSelect(null);
-                  break;
-                }
-              }
-            }
             onRefresh();
           }}
         >
@@ -155,7 +147,7 @@ export default function ModelSidebar({
   selected,
   selection,
   onSelect,
-  onToggleModel,
+  onToggleVisibility,
   onInsert,
   onPrimitive,
   onLight,
@@ -168,12 +160,7 @@ export default function ModelSidebar({
   const bump = () => refresh((value) => value + 1);
 
   const toggleNode = (node) => {
-    const id = node.userData?.studioModelId;
-    if (id) {
-      onToggleModel(id);
-      return;
-    }
-    node.visible = !node.visible;
+    onToggleVisibility(node);
     bump();
   };
 
@@ -264,7 +251,7 @@ ModelSidebar.propTypes = {
   selected: PropTypes.object,
   selection: PropTypes.arrayOf(PropTypes.object),
   onSelect: PropTypes.func.isRequired,
-  onToggleModel: PropTypes.func.isRequired,
+  onToggleVisibility: PropTypes.func.isRequired,
   onInsert: PropTypes.func.isRequired,
   onPrimitive: PropTypes.func.isRequired,
   onLight: PropTypes.func.isRequired,

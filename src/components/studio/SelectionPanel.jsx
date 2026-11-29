@@ -177,6 +177,7 @@ export default function SelectionPanel({
   onDelete,
   onRename,
   onUngroup,
+  onToggleVisibility,
   onNotice,
 }) {
   const [, refresh] = useState(0);
@@ -622,10 +623,7 @@ export default function SelectionPanel({
             </button>
             <button
               type="button"
-              onClick={() => {
-                object.visible = !object.visible;
-                update();
-              }}
+              onClick={() => onToggleVisibility?.(object)}
               title={object.visible ? "Hide the selection" : "Show the selection"}
             >
               {object.visible ? <Eye size={13} /> : <EyeOff size={13} />}
@@ -717,7 +715,9 @@ export default function SelectionPanel({
         {curve && (
           <section className="inspector-section">
             <h3>Curve</h3>
-            {(CURVE_FIELDS[curve.key] || []).map((field) => (
+            {(CURVE_FIELDS[curve.key] || [])
+              .filter((field) => !field.handleOnly)
+              .map((field) => (
               <label className="inspector-slider" key={field.key}>
                 <span>{field.label}</span>
                 <input
@@ -738,7 +738,8 @@ export default function SelectionPanel({
               </label>
             ))}
             <p className="inspector-hint">
-              Drag a value to extend, twist or reshape the curve.
+              Drag the violet handles in the viewport to reshape the curve, or the
+              red end handles to extend it. The values above mirror those handles.
             </p>
           </section>
         )}
@@ -1325,5 +1326,6 @@ SelectionPanel.propTypes = {
   onDelete: PropTypes.func,
   onRename: PropTypes.func,
   onUngroup: PropTypes.func,
+  onToggleVisibility: PropTypes.func,
   onNotice: PropTypes.func,
 };

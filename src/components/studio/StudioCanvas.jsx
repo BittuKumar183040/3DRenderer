@@ -13,6 +13,7 @@ import ModelInstance from "./ModelInstance";
 import SceneHelpers from "./SceneHelpers";
 import { consumePointerDrag } from "./pointerDrag";
 import Cursor3D from "./Cursor3D";
+import CurveHandles from "./CurveHandles";
 import TransformGizmo from "./TransformGizmo";
 import { MODEL_TARGET_SIZE } from "./loadModel";
 
@@ -84,7 +85,7 @@ FrameAll.propTypes = {
  * for three seconds. Picks the surface under the pointer, falling back to the
  * ground plane.
  */
-function CursorPointer({ objects, enabled, onPlace, onHold }) {
+function CursorPointer({ objects, enabled, onPlace, onHold, onContextMenu }) {
   const gl = useThree((state) => state.gl);
   const camera = useThree((state) => state.camera);
   const objectsRef = useRef(objects);
@@ -123,20 +124,22 @@ function CursorPointer({ objects, enabled, onPlace, onHold }) {
       const isGizmo = (object) => {
         for (let node = object; node; node = node.parent) {
           if (node.name === "Studio helpers") return true;
+          if (node.userData?.studioHelper || node.userData?.studioSkipRay) return true;
         }
         return false;
       };
       const surface = hits.find(
         (hit) => hit.object.isMesh && hit.object.visible && !isGizmo(hit.object)
       );
-      if (surface) return surface.point.clone();
+      if (surface) return { point: surface.point.clone(), object: surface.object };
       const point = new THREE.Vector3();
       if (!raycaster.ray.intersectPlane(ground, point)) return null;
-      return camera.position.distanceTo(point) > 260 ? null : point;
+      if (camera.position.distanceTo(point) > 260) return null;
+      return { point, object: null };
     };
 
-    const place = (point) => {
-      if (point) onPlace([point.x, point.y, point.z]);
+    const place = (hit) => {
+      if (hit?.point) onPlace([hit.point.x, hit.point.y, hit.point.z]);
     };
 
     const stopHold = () => {
@@ -179,8 +182,20 @@ function CursorPointer({ objects, enabled, onPlace, onHold }) {
       if (event.button === 2) {
         const start = rightStart;
         rightStart = null;
-        if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) <= 6) {
-          place(pointAt(event));
+        if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) {
+          return;
+        }
+        const hit = pointAt(event);
+        // Shift+right-click keeps the quick cursor placement; a plain right
+        // click opens the scene context menu, which can also place the cursor.
+        if (event.shiftKey) place(hit);
+        else {
+          onContextMenu?.({
+            x: event.clientX,
+            y: event.clientY,
+            point: hit?.point ? hit.point.toArray() : null,
+            object: hit?.object || null,
+          });
         }
         return;
       }
@@ -205,7 +220,7 @@ function CursorPointer({ objects, enabled, onPlace, onHold }) {
       element.removeEventListener("pointerleave", stopHold);
       element.removeEventListener("contextmenu", handleContextMenu);
     };
-  }, [enabled, gl, camera, onPlace, onHold]);
+  }, [enabled, gl, camera, onPlace, onHold, onContextMenu]);
 
   return null;
 }
@@ -215,6 +230,7 @@ CursorPointer.propTypes = {
   enabled: PropTypes.bool,
   onPlace: PropTypes.func.isRequired,
   onHold: PropTypes.func.isRequired,
+  onContextMenu: PropTypes.func,
 };
 
 /** Exposes the orbit target so the Cursor menu can snap to the view centre. */
@@ -316,6 +332,8 @@ export default function StudioCanvas({
   onScene,
   onPlaceCursor,
   onCursorHold,
+  onContextMenu,
+  onCurveChange,
 }) {
   const gizmoBusy = useRef(false);
   const gridRef = useRef(null);
@@ -423,8 +441,12 @@ export default function StudioCanvas({
             enabled={view.cursor}
             onPlace={onPlaceCursor}
             onHold={onCursorHold}
+            onContextMenu={onContextMenu}
           />
           <CursorBridge apiRef={cursorApi} />
+          {selected?.userData?.studioCurve && (
+            <CurveHandles object={selected} onChange={onCurveChange} />
+          )}
           <TransformGizmo
             object={selected}
             mode={transformMode}
@@ -475,4 +497,6 @@ StudioCanvas.propTypes = {
   onScene: PropTypes.func.isRequired,
   onPlaceCursor: PropTypes.func.isRequired,
   onCursorHold: PropTypes.func.isRequired,
+  onContextMenu: PropTypes.func,
+  onCurveChange: PropTypes.func,
 };

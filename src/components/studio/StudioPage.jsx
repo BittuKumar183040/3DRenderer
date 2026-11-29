@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import * as THREE from "three";
 import { Layers3, Library, SlidersHorizontal, UploadCloud, X } from "lucide-react";
@@ -14,8 +14,13 @@ import ExportMenu from "./ExportMenu";
 import SelectionPanel from "./SelectionPanel";
 import MultiSelectionPanel from "./MultiSelectionPanel";
 import PrimitiveDialog from "./PrimitiveDialog";
+import SceneContextMenu from "./SceneContextMenu";
 import STUDIO_LIBRARY from "./library";
-import { PRIMITIVES } from "./primitives";
+import { PRIMITIVES, defaultPrimitiveParams, normalizeParams } from "./primitives";
+import { LIGHTS } from "./lights";
+import { CURVES, normalizeCurveParams } from "./curves";
+import { cloneSceneObject, cloneSceneObjects, groupCopies } from "./clipboard";
+import { SceneCommandContext, createSceneController } from "./sceneCommands";
 import {
   BOOLEAN_LABELS,
   booleanMeshes,
@@ -92,7 +97,11 @@ export default function StudioPage({ onExit }) {
   const [emptyDismissed, setEmptyDismissed] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [primitiveItem, setPrimitiveItem] = useState(null);
+  const [contextMenu, setContextMenu] = useState(null);
+  const [clipboardCount, setClipboardCount] = useState(0);
 
+  const clipboard = useRef([]);
+  const pendingSelect = useRef(null);
   const dragDepth = useRef(0);
   const uploadedUrls = useRef(new Set());
   const fileInputRef = useRef(null);
@@ -183,18 +192,19 @@ export default function StudioPage({ onExit }) {
   const addModels = useCallback((entries) => {
     if (!entries.length) return;
     const point = cursorRef.current;
-    setModels((prev) => [
-      ...prev,
-      ...entries.map((entry) => ({
-        ...entry,
-        id: nextId(),
-        // Every object lands exactly where the 3D cursor is, like Blender's
-        // Add menu, until the cursor is moved somewhere else.
-        position: [...point],
-        object: null,
-        visible: true,
-      })),
-    ]);
+    const added = entries.map((entry) => ({
+      ...entry,
+      id: nextId(),
+      // Every object lands exactly where the 3D cursor is, like Blender's
+      // Add menu, until the cursor is moved somewhere else.
+      position: [...point],
+      object: null,
+      visible: true,
+    }));
+    setModels((prev) => [...prev, ...added]);
+    // The new object is selected as soon as it has finished building, so it
+    // can be transformed or edited straight away.
+    pendingSelect.current = added[added.length - 1].id;
     setFitKey((value) => value + 1);
     setNotice("");
   }, []);
@@ -217,6 +227,9 @@ export default function StudioPage({ onExit }) {
         source: "primitive",
       },
     ]);
+    // Built objects exist immediately, so they can be selected right here.
+    pendingSelect.current = null;
+    setSelection([object]);
     return object;
   }, []);
 
@@ -236,10 +249,7 @@ export default function StudioPage({ onExit }) {
           source: "upload",
         };
       });
-      if (entries.length) {
-        addModels(entries);
-        setSelection([]);
-      }
+      if (entries.length) addModels(entries);
       if (accepted.length !== files.length) {
         setNotice(`Unsupported file format. Add ${MODEL_LABEL} models.`);
       }
@@ -294,11 +304,12 @@ export default function StudioPage({ onExit }) {
   );
 
   const insertCurve = useCallback(
-    (item) => {
+    (item, params) => {
       addModels([
         {
           name: `${item.label} curve`,
           curve: item.key,
+          params,
           format: "Curve",
           source: "primitive",
         },
@@ -327,6 +338,12 @@ export default function StudioPage({ onExit }) {
         model.id === id ? { ...model, object: group, visible: group.visible } : model
       )
     );
+    // Auto-select the object that was just added (model, mesh, lamp, text or
+    // curve) once it exists, so editing can start without a second click.
+    if (pendingSelect.current === id) {
+      pendingSelect.current = null;
+      setSelection([group]);
+    }
   }, []);
 
   const handleDetach = useCallback((id) => {
@@ -392,12 +409,25 @@ export default function StudioPage({ onExit }) {
     if (visible.length !== selection.length) setSelection(visible);
   }, [models, selection]);
 
-  const toggleModel = useCallback((id) => {
+  // One visibility switch for both the scene tree and the inspector, so an
+  // object hidden in one place immediately reads as hidden in the other.
+  const toggleVisibility = useCallback((node) => {
+    if (!node) return;
+    // Mutating before the state update keeps the toggle StrictMode-safe: the
+    // updater below only mirrors the new value into the model list.
+    node.visible = !node.visible;
+    const id = node.userData?.studioModelId;
     setModels((prev) =>
-      prev.map((model) => {
-        if (model.id !== id || !model.object) return model;
-        model.object.visible = !model.object.visible;
-        return { ...model, visible: model.object.visible };
+      prev.map((model) =>
+        model.id === id ? { ...model, visible: node.visible } : { ...model }
+      )
+    );
+    setSelection((current) =>
+      current.filter((object) => {
+        for (let item = object; item; item = item.parent) {
+          if (item.visible === false) return false;
+        }
+        return true;
       })
     );
   }, []);
@@ -471,6 +501,38 @@ export default function StudioPage({ onExit }) {
     setModels((prev) => prev.map((model) => ({ ...model })));
     setNotice(`Hid ${objects.length} object${objects.length > 1 ? "s" : ""}`);
   }, []);
+
+  // Copies the selection into the studio clipboard with every property intact
+  // (geometry, materials, textures, primitive/curve/text settings, transforms).
+  const copySelection = useCallback(() => {
+    const objects = selectionRef.current.filter(Boolean);
+    if (!objects.length) {
+      setNotice("Select an object to copy.");
+      return;
+    }
+    const copies = cloneSceneObjects(objects);
+    if (!copies.length) return;
+    clipboard.current = copies;
+    setClipboardCount(copies.length);
+    setNotice(`Copied ${copies.length} object${copies.length > 1 ? "s" : ""}`);
+  }, []);
+
+  // Pasting clones the clipboard again, so one copy can be pasted many times.
+  // The copy keeps the original transform and is selected, ready to move.
+  const pasteClipboard = useCallback(() => {
+    const templates = clipboard.current;
+    if (!templates.length) {
+      setNotice("Clipboard is empty — copy an object first.");
+      return;
+    }
+    const copies = templates.map(cloneSceneObject).filter(Boolean);
+    if (!copies.length) return;
+    const object = groupCopies(copies);
+    addBuiltObject(object, object.name);
+    setNotice(
+      `Pasted ${copies.length} object${copies.length > 1 ? "s" : ""} with the same properties`
+    );
+  }, [addBuiltObject]);
 
   const extrudeSelection = useCallback(() => {
     const objects = selectionRef.current;
@@ -604,6 +666,42 @@ export default function StudioPage({ onExit }) {
     setSelection((current) => current.filter((item) => item !== object));
   }, []);
 
+  const setIsolate = useCallback((value) => {
+    setView((current) => ({
+      ...current,
+      isolate: typeof value === "boolean" ? value : !current.isolate,
+    }));
+  }, []);
+
+  const focusSelection = useCallback(() => {
+    const target = selectionRef.current[0];
+    if (!target) {
+      setNotice("Select an object to frame.");
+      return;
+    }
+    focusApi.current?.focus(target);
+  }, []);
+
+  // Opens the Windows 11 style context menu where the viewport was right
+  // clicked, selecting the object under the pointer first.
+  const openContextMenu = useCallback(({ x, y, point, object }) => {
+    if (object) {
+      let root = object;
+      for (let node = object; node; node = node.parent) {
+        if (node.userData?.studioModelId) {
+          root = node;
+          break;
+        }
+      }
+      setSelection([root]);
+    }
+    setContextMenu({
+      x,
+      y,
+      point: Array.isArray(point) ? point.map(roundPoint) : null,
+    });
+  }, []);
+
   useEffect(() => {
     keyActions.current = {
       delete: removeSelection,
@@ -611,12 +709,35 @@ export default function StudioPage({ onExit }) {
       hide: hideSelection,
       extrude: extrudeSelection,
       boolean: () => booleanSelection("union"),
+      copy: copySelection,
+      paste: pasteClipboard,
+      isolate: () => setIsolate(undefined),
+      focus: focusSelection,
+      toggleGrid: () => setView((current) => ({ ...current, grid: !current.grid })),
+      toggleHelpers: () => setView((current) => ({ ...current, helpers: !current.helpers })),
+      toggleWireframe: () =>
+        setView((current) => ({ ...current, wireframe: !current.wireframe })),
+      toggleAutoRotate: () =>
+        setView((current) => ({ ...current, autoRotate: !current.autoRotate })),
+      toggleCursor: () => setView((current) => ({ ...current, cursor: !current.cursor })),
+      addCube: () => insertPrimitive(PRIMITIVES[0], defaultPrimitiveParams(PRIMITIVES[0].key)),
     };
-  }, [removeSelection, duplicateSelection, hideSelection, extrudeSelection, booleanSelection]);
+  }, [
+    removeSelection,
+    duplicateSelection,
+    hideSelection,
+    extrudeSelection,
+    booleanSelection,
+    copySelection,
+    pasteClipboard,
+    setIsolate,
+    focusSelection,
+    insertPrimitive,
+  ]);
 
   useEffect(() => {
     const onKeyDown = (event) => {
-      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.repeat || event.defaultPrevented) return;
       const target = event.target;
       if (
         target &&
@@ -627,6 +748,37 @@ export default function StudioPage({ onExit }) {
       ) {
         return;
       }
+
+      // Ctrl/⌘ + Alt shortcuts: the object clipboard, visibility, framing and
+      // the view switches that also appear in the context menu.
+      if ((event.ctrlKey || event.metaKey) && event.altKey) {
+        const action = {
+          c: "copy",
+          v: "paste",
+          d: "duplicate",
+          h: "hide",
+          i: "isolate",
+          f: "focus",
+          x: "delete",
+          g: "toggleGrid",
+          k: "toggleHelpers",
+          w: "toggleWireframe",
+          t: "toggleAutoRotate",
+          b: "toggleCursor",
+          a: "addCube",
+          r: "resetView",
+        }[event.key.toLowerCase()];
+        if (action === "resetView") {
+          event.preventDefault();
+          resetScene();
+        } else if (action) {
+          event.preventDefault();
+          keyActions.current[action]?.();
+        }
+        return;
+      }
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+
       const key = event.key.toLowerCase();
       if (key === "g") setTransformMode("translate");
       else if (key === "r") setTransformMode("rotate");
@@ -701,6 +853,228 @@ export default function StudioPage({ onExit }) {
 
   const openPicker = () => fileInputRef.current?.click();
 
+  const handleCurveChange = useCallback(() => {
+    // Handles mutate the curve in place; this re-render keeps the inspector
+    // sliders and the handle positions in step with the new geometry.
+    setModels((prev) => prev.map((model) => ({ ...model })));
+  }, []);
+
+  // Moves the 3D cursor to an explicit position before an insertion, so
+  // commands (and the upcoming chat panel) can place objects precisely.
+  const placeForAdd = (position) => {
+    if (!Array.isArray(position) || position.length !== 3) return;
+    const point = position.map((value) => roundPoint(Number(value) || 0));
+    cursorRef.current = point;
+    setCursor(point);
+  };
+
+  // ---------------------------------------------------------------------
+  // Scene command controller — the single entry point a chat / LLM panel can
+  // use to build and edit the scene with structured commands. Handlers are
+  // refreshed every render so they always close over the current scene.
+  // ---------------------------------------------------------------------
+  const commandHandlers = useRef({});
+  Object.assign(commandHandlers.current, {
+    addMesh: ({ key, params, position }) => {
+      const item = PRIMITIVES.find((entry) => entry.key === key) || PRIMITIVES[0];
+      placeForAdd(position);
+      insertPrimitive(
+        item,
+        params ? normalizeParams(item.key, params) : defaultPrimitiveParams(item.key)
+      );
+      return `Added ${item.label}`;
+    },
+    addLight: ({ key, position }) => {
+      const item = LIGHTS.find((entry) => entry.key === key) || LIGHTS[0];
+      placeForAdd(position);
+      insertLight(item);
+      return `Added ${item.label} light`;
+    },
+    addCurve: ({ key, params, position }) => {
+      const item = CURVES.find((entry) => entry.key === key) || CURVES[0];
+      placeForAdd(position);
+      insertCurve(item, params ? normalizeCurveParams(item.key, params) : undefined);
+      return `Added ${item.label} curve`;
+    },
+    addText: ({ value, position }) => {
+      placeForAdd(position);
+      insertText(value || "Text");
+      return `Added text “${value || "Text"}”`;
+    },
+    addModel: ({ item, position }) => {
+      if (!item) throw new Error("A model library entry is required.");
+      placeForAdd(position);
+      insertLibrary(item);
+      return `Added ${item.name}`;
+    },
+    selectByName: (names) => {
+      const wanted = (Array.isArray(names) ? names : names ? [names] : [])
+        .map((name) => String(name).trim().toLowerCase())
+        .filter(Boolean);
+      if (!wanted.length) {
+        setSelection([]);
+        return "Cleared the selection";
+      }
+      const matches = [];
+      models.forEach((model) => {
+        model.object?.traverse?.((node) => {
+          if (!node.visible) return;
+          const name = (node.name || node.type || "").toLowerCase();
+          if (!wanted.includes(name)) return;
+          if (matches.some((found) => isDescendant(found, node))) return;
+          matches.push(node);
+        });
+      });
+      setSelection(matches);
+      if (!matches.length) throw new Error(`No object named ${wanted.join(", ")}.`);
+      return `Selected ${matches.map((object) => object.name).join(", ")}`;
+    },
+    transformSelection: ({ position, rotation, scale } = {}) => {
+      const objects = selectionRef.current.filter(Boolean);
+      if (!objects.length) throw new Error("Nothing is selected.");
+      objects.forEach((object) => {
+        if (Array.isArray(position)) object.position.set(...position);
+        if (Array.isArray(rotation)) object.rotation.set(...rotation);
+        if (Array.isArray(scale)) object.scale.set(...scale);
+        else if (Number.isFinite(Number(scale))) object.scale.setScalar(Number(scale));
+      });
+      setSelection((current) => [...current]);
+      return `Transformed ${objects.length} object${objects.length > 1 ? "s" : ""}`;
+    },
+    renameSelection: (name) => {
+      if (!name) throw new Error("A name is required.");
+      renameSelection(name);
+      return `Renamed to “${name}”`;
+    },
+    deleteSelection: () => {
+      if (!selectionRef.current.length) throw new Error("Nothing is selected.");
+      removeSelection();
+      return "Deleted the selection";
+    },
+    duplicateSelection: () => {
+      if (!selectionRef.current.length) throw new Error("Nothing is selected.");
+      duplicateSelection();
+      return "Duplicated the selection";
+    },
+    copySelection: () => {
+      if (!selectionRef.current.length) throw new Error("Nothing is selected.");
+      copySelection();
+      return "Copied the selection";
+    },
+    pasteClipboard: () => {
+      if (!clipboard.current.length) throw new Error("The clipboard is empty.");
+      pasteClipboard();
+      return "Pasted the clipboard";
+    },
+    hideSelection: () => {
+      if (!selectionRef.current.length) throw new Error("Nothing is selected.");
+      hideSelection();
+      return "Hid the selection";
+    },
+    showSelection: () => {
+      const shown = [];
+      models.forEach((model) => {
+        model.object?.traverse?.((node) => {
+          if (node.userData?.studioHelper) return;
+          if (!node.visible) {
+            node.visible = true;
+            shown.push(node);
+          }
+        });
+      });
+      setModels((prev) => prev.map((model) => ({ ...model })));
+      return shown.length ? `Showed ${shown.length} hidden objects` : "Nothing was hidden";
+    },
+    setIsolate: (value) => {
+      setIsolate(value);
+      return "Toggled isolate mode";
+    },
+    focusSelection: () => {
+      focusSelection();
+      return "Framed the selection";
+    },
+    groupSelection: () => {
+      groupSelection();
+      return "Grouped the selection";
+    },
+    ungroupSelection: () => {
+      ungroupSelection();
+      return "Ungrouped the selection";
+    },
+    booleanSelection: (operation) => {
+      booleanSelection(operation || "union");
+      return `Applied ${operation || "union"}`;
+    },
+    moveToCursor: () => {
+      moveToCursor();
+      return "Moved the selection to the 3D cursor";
+    },
+    dropToGround: () => {
+      dropSelection();
+      return "Dropped the selection onto the grid";
+    },
+    alignSelection: () => {
+      alignSelection();
+      return "Aligned the selection";
+    },
+    cursor: (command = {}) => {
+      if (Array.isArray(command.position) && command.position.length === 3) {
+        const point = command.position.map((value) => roundPoint(Number(value) || 0));
+        cursorRef.current = point;
+        setCursor(point);
+        return `Moved the 3D cursor to ${point.join(", ")}`;
+      }
+      if (command.to === "selection") {
+        cursorToSelection();
+        return "Moved the 3D cursor to the selection";
+      }
+      if (command.to === "view") {
+        cursorToView();
+        return "Moved the 3D cursor to the view center";
+      }
+      cursorRef.current = [0, 0, 0];
+      setCursor([0, 0, 0]);
+      return "Reset the 3D cursor to the origin";
+    },
+    view: (command = {}) => {
+      const patch = {};
+      ["grid", "helpers", "wireframe", "autoRotate", "isolate", "cursor"].forEach((key) => {
+        if (typeof command[key] === "boolean") patch[key] = command[key];
+      });
+      if (Object.keys(patch).length) setView((current) => ({ ...current, ...patch }));
+      if (["iso", "front", "top", "right"].includes(command.camera)) {
+        setCameraView((current) => ({ dir: command.camera, n: current.n + 1 }));
+      }
+      if (command.reset) resetScene();
+      return "Updated the view";
+    },
+    describe: () => ({
+      objects: models.map((model) => {
+        let meshes = 0;
+        model.object?.traverse?.((node) => {
+          if (node.isMesh && !node.userData?.studioHelper) meshes += 1;
+        });
+        return {
+          id: model.id,
+          name: model.name,
+          format: model.format,
+          visible: model.object ? model.object.visible : model.visible,
+          position: model.object
+            ? model.object.position.toArray().map(roundPoint)
+            : model.position,
+          meshes,
+        };
+      }),
+      selection: selectionRef.current.map((object) => object.name || object.type),
+      cursor: cursorRef.current,
+    }),
+  });
+
+  const sceneController = useMemo(
+    () => createSceneController(commandHandlers.current),
+    []
+  );
+
   const acceptsFiles = (event) =>
     Array.from(event.dataTransfer?.types || []).includes("Files");
 
@@ -731,6 +1105,7 @@ export default function StudioPage({ onExit }) {
   const latestModel = models[models.length - 1];
 
   return (
+    <SceneCommandContext.Provider value={sceneController}>
     <div
       className="studio-shell studio-page"
       style={{ "--studio-top": `${Math.round(topbarHeight)}px` }}
@@ -762,6 +1137,8 @@ export default function StudioPage({ onExit }) {
           onScene={setSceneRoot}
           onPlaceCursor={placeCursor}
           onCursorHold={handleCursorHold}
+          onContextMenu={openContextMenu}
+          onCurveChange={handleCurveChange}
         />
       </div>
 
@@ -911,7 +1288,7 @@ export default function StudioPage({ onExit }) {
         selected={selected}
         selection={selection}
         onSelect={handleSelect}
-        onToggleModel={toggleModel}
+        onToggleVisibility={toggleVisibility}
         onInsert={insertLibrary}
         onPrimitive={requestPrimitive}
         onLight={insertLight}
@@ -927,6 +1304,7 @@ export default function StudioPage({ onExit }) {
           object={selected}
           root={sceneRoot}
           focusApi={focusApi}
+          onToggleVisibility={toggleVisibility}
           onNotice={setNotice}
           onDelete={removeSelection}
           onRename={renameSelection}
@@ -997,8 +1375,44 @@ export default function StudioPage({ onExit }) {
         </div>
       )}
 
+      <SceneContextMenu
+        open={Boolean(contextMenu)}
+        position={contextMenu}
+        point={contextMenu?.point || null}
+        hasSelection={Boolean(selected)}
+        objectVisible={selected?.visible ?? true}
+        canPaste={clipboardCount > 0}
+        canCursorToSelection={Boolean(selected)}
+        view={view}
+        cursorVisible={view.cursor}
+        onClose={() => setContextMenu(null)}
+        onCopy={copySelection}
+        onPaste={pasteClipboard}
+        onDuplicate={duplicateSelection}
+        onDelete={removeSelection}
+        onToggleHide={hideSelection}
+        onIsolate={() => setIsolate(undefined)}
+        onFocus={focusSelection}
+        onAddMesh={requestPrimitive}
+        onAddLight={insertLight}
+        onAddCurve={insertCurve}
+        onAddText={() => insertText("Text")}
+        onUpload={openPicker}
+        onToggleView={(key) => setView((current) => ({ ...current, [key]: !current[key] }))}
+        onCamera={(dir) => setCameraView((current) => ({ dir, n: current.n + 1 }))}
+        onResetView={resetScene}
+        onPlaceCursor={() => {
+          if (contextMenu?.point) placeCursor(contextMenu.point.map(roundPoint));
+        }}
+        onResetCursor={resetCursor}
+        onCursorToSelection={cursorToSelection}
+        onCursorToView={cursorToView}
+        onToggleCursor={() => setView((current) => ({ ...current, cursor: !current.cursor }))}
+      />
+
       {notice && <div className="studio-notice">{notice}</div>}
     </div>
+    </SceneCommandContext.Provider>
   );
 }
 

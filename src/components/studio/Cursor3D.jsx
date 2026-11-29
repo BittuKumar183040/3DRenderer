@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import PropTypes from "prop-types";
 import * as THREE from "three";
 
-const RADIUS = 0.55;
+const RADIUS = 0.275;
 const SEGMENTS = 84;
 const RED = new THREE.Color("#e2493d");
 const WHITE = new THREE.Color("#ffffff");
@@ -32,16 +32,18 @@ export default function Cursor3D({ position, visible }) {
       );
     }
 
-    const outer = RADIUS + 0.5;
-    const inner = RADIUS + 0.14;
+    // Ground-plane crosshair arms, sized with the ring. The vertical line that
+    // used to stand on the cursor is gone: it only hid the ring when looking
+    // down at the scene.
+    const outer = RADIUS + 0.25;
+    const inner = RADIUS + 0.07;
     [
       [outer, 0, 0, inner, 0, 0],
       [-outer, 0, 0, -inner, 0, 0],
       [0, 0, outer, 0, 0, inner],
       [0, 0, -outer, 0, 0, -inner],
-      [0, 0, 0, 0, RADIUS + 0.45, 0],
-    ].forEach((line, index) => {
-      push(...line, index === 4 ? WHITE : RED);
+    ].forEach((line) => {
+      push(...line, RED);
     });
 
     const buffer = new THREE.BufferGeometry();
