@@ -146,7 +146,9 @@ export default function SceneContextMenu({
 }) {
   const [submenu, setSubmenu] = useState(null);
   const [placement, setPlacement] = useState({ left: 0, top: 0 });
+  const [flyoutOffset, setFlyoutOffset] = useState({ top: -5, left: "calc(100% + 4px)" });
   const menuRef = useRef(null);
+  const flyoutRef = useRef(null);
 
   useEffect(() => {
     if (!open) {
@@ -185,9 +187,34 @@ export default function SceneContextMenu({
     setPlacement({ left: Math.max(8, left), top: Math.max(8, top) });
   }, [open, position]);
 
+  // The submenu is placed against the window, not just against its row, so it
+  // slides up near the bottom edge and opens to the left near the right edge
+  // exactly like the main menu does.
+  useLayoutEffect(() => {
+    if (!open || !submenu) return;
+    const fly = flyoutRef.current;
+    const anchor = fly?.parentElement;
+    if (!fly || !anchor) return;
+    const margin = 8;
+    const gap = 4;
+    const rect = anchor.getBoundingClientRect();
+    const width = fly.offsetWidth;
+    const height = fly.offsetHeight;
+    let left = rect.width + gap;
+    if (rect.left + left + width > window.innerWidth - margin) {
+      left = -width - gap;
+      if (rect.left + left < margin) left = margin - rect.left;
+    }
+    let top = -5;
+    if (rect.top + top + height > window.innerHeight - margin) {
+      top = window.innerHeight - margin - height - rect.top;
+    }
+    if (rect.top + top < margin) top = margin - rect.top;
+    setFlyoutOffset({ left, top });
+  }, [open, submenu]);
+
   if (!open || !position) return null;
 
-  const flipped = placement.left + 250 + 240 > window.innerWidth;
   const run = (action) => () => {
     action?.();
     onClose();
@@ -262,7 +289,12 @@ export default function SceneContextMenu({
             onHover={() => setSubmenu("add")}
           />
           {submenu === "add" && (
-            <div className={`scm-flyout${flipped ? " is-left" : ""}`} role="menu">
+            <div
+              ref={flyoutRef}
+              className="scm-flyout"
+              style={{ top: flyoutOffset.top, left: flyoutOffset.left }}
+              role="menu"
+            >
               <Group label="Meshes" />
               {PRIMITIVES.map((item) => (
                 <Item
@@ -308,7 +340,12 @@ export default function SceneContextMenu({
             onHover={() => setSubmenu("view")}
           />
           {submenu === "view" && (
-            <div className={`scm-flyout${flipped ? " is-left" : ""}`} role="menu">
+            <div
+              ref={flyoutRef}
+              className="scm-flyout"
+              style={{ top: flyoutOffset.top, left: flyoutOffset.left }}
+              role="menu"
+            >
               <Item
                 icon={Grid3x3}
                 label="Grid"
@@ -361,7 +398,12 @@ export default function SceneContextMenu({
             onHover={() => setSubmenu("cursor")}
           />
           {submenu === "cursor" && (
-            <div className={`scm-flyout${flipped ? " is-left" : ""}`} role="menu">
+            <div
+              ref={flyoutRef}
+              className="scm-flyout"
+              style={{ top: flyoutOffset.top, left: flyoutOffset.left }}
+              role="menu"
+            >
               <Item
                 icon={LuCrosshair}
                 label="Place cursor here"

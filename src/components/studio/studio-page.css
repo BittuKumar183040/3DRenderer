@@ -1806,12 +1806,6 @@
   animation: scm-pop 0.12s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.scm-flyout.is-left {
-  right: calc(100% + 4px);
-  left: auto;
-  transform-origin: top right;
-}
-
 @keyframes scm-pop {
   from {
     opacity: 0;
