@@ -15,8 +15,15 @@ import SelectionPanel from "./SelectionPanel";
 import MultiSelectionPanel from "./MultiSelectionPanel";
 import PrimitiveDialog from "./PrimitiveDialog";
 import SceneContextMenu from "./SceneContextMenu";
+import AiChat from "./AiChat";
 import STUDIO_LIBRARY from "./library";
-import { PRIMITIVES, defaultPrimitiveParams, normalizeParams } from "./primitives";
+import {
+  PRIMITIVES,
+  createPrimitive,
+  defaultPrimitiveParams,
+  normalizeParams,
+} from "./primitives";
+import { MATERIALS } from "./ai/sceneSpec";
 import { LIGHTS } from "./lights";
 import { CURVES, normalizeCurveParams } from "./curves";
 import { cloneSceneObject, cloneSceneObjects, groupCopies } from "./clipboard";
@@ -952,6 +959,43 @@ export default function StudioPage({ onExit }) {
       insertLibrary(item);
       return `Added ${item.name}`;
     },
+    // Builds a validated plan (ai/sceneSpec.js) as one group whose children
+    // are separate meshes, so each part stays individually editable.
+    buildPlan: (plan) => {
+      const nodes = Array.isArray(plan?.nodes) ? plan.nodes : [];
+      if (!nodes.length) throw new Error("The plan has no meshes.");
+
+      const group = new THREE.Group();
+      group.name = plan.name || "AI object";
+
+      const meshes = new Map();
+      nodes.forEach((node, index) => {
+        const mesh = createPrimitive(node.mesh, node.params);
+        mesh.name = node.name || `${node.mesh} ${index + 1}`;
+        mesh.position.set(...(node.position || [0, 0, 0]));
+        mesh.rotation.set(...(node.rotation || [0, 0, 0]));
+        mesh.scale.set(...(node.scale || [1, 1, 1]));
+        if (node.color) mesh.material.color.set(node.color);
+        const preset = MATERIALS[node.material] || MATERIALS.plastic;
+        mesh.material.roughness = preset.roughness;
+        mesh.material.metalness = preset.metalness;
+        meshes.set(node.id, mesh);
+      });
+
+      nodes.forEach((node) => {
+        const mesh = meshes.get(node.id);
+        const parent = node.parent ? meshes.get(node.parent) : null;
+        (parent || group).add(mesh);
+      });
+
+      // Top-level necks land on the 3D cursor, like every other insertion.
+      group.position.set(...cursorRef.current);
+      addBuiltObject(group, group.name);
+      setNotice(
+        `Built ${group.name} — ${nodes.length} mesh${nodes.length === 1 ? "" : "es"}`
+      );
+      return `Built ${group.name} with ${nodes.length} meshes`;
+    },
     selectByName: (names) => {
       const wanted = (Array.isArray(names) ? names : names ? [names] : [])
         .map((name) => String(name).trim().toLowerCase())
@@ -1391,6 +1435,8 @@ export default function StudioPage({ onExit }) {
       )}
 
       <LoadingOverlay name={latestModel?.name} />
+
+      <AiChat />
 
       <input
         ref={fileInputRef}

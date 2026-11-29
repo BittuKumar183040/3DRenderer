@@ -28,6 +28,7 @@ import { createContext, useContext } from "react";
  *   { type: "cursor", position?: [x, y, z], to?: "origin" | "selection" | "view" }
  *   { type: "view", grid?, helpers?, wireframe?, autoRotate?, isolate?,
  *     cursor?, camera?: "iso" | "front" | "top" | "right", reset?: true }
+ *   { type: "build", plan }   // validated plan from ai/sceneSpec.js
  *   { type: "describe" }
  *
  * `execute` returns { ok, message, data? } so a chat agent can report back.
@@ -96,6 +97,8 @@ export function createSceneController(handlers) {
         return run(type, () => handlers.cursor(command));
       case "view":
         return run(type, () => handlers.view(command));
+      case "build":
+        return run(type, () => handlers.buildPlan(command.plan));
       case "describe":
         return { ok: true, type, message: "Scene summary", data: handlers.describe() };
       default:
