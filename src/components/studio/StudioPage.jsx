@@ -824,7 +824,8 @@ export default function StudioPage({ onExit }) {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
 
       const key = event.key.toLowerCase();
-      if (key === "g") setTransformMode("translate");
+      if (key === "q") setTransformMode("select");
+      else if (key === "g") setTransformMode("translate");
       else if (key === "r") setTransformMode("rotate");
       else if (key === "s") setTransformMode("scale");
       else if (key === "escape") setSelection([]);

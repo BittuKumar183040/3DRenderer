@@ -739,7 +739,8 @@ export default function SelectionPanel({
             ))}
             <p className="inspector-hint">
               Drag the violet handles in the viewport to reshape the curve, or the
-              red end handles to extend it. The values above mirror those handles.
+              red end handles to extend it. With the Select tool (Q) a click names
+              an anchor without changing it. The values above mirror those handles.
             </p>
           </section>
         )}

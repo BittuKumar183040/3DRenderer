@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import { useFrame, useThree } from "@react-three/fiber";
+import { Html } from "@react-three/drei";
 import * as THREE from "three";
 import { applyCurveHandle, curveHandles } from "./curves";
 
@@ -13,15 +14,24 @@ const LINE_COLOR = "#9a8ef0";
  * endings (drag them to extend the curve); the violet ones reshape it. Dragging
  * writes straight back into the curve's stored parameters, so the inspector
  * sliders, the tube geometry and the exported scene all stay in sync.
+ *
+ * With the select tool (`selectOnly`) the handles are pick-only: clicking one
+ * names it and highlights it without changing the curve.
  */
-export default function CurveHandles({ object, onChange }) {
+export default function CurveHandles({ object, onChange, selectOnly }) {
   const camera = useThree((state) => state.camera);
   const gl = useThree((state) => state.gl);
   const controls = useThree((state) => state.controls);
   const group = useRef(null);
   const [drag, setDrag] = useState(null);
+  const [picked, setPicked] = useState(null);
 
   const stored = object?.userData?.studioCurve;
+
+  // A different curve (or leaving the select tool) drops the picked anchor.
+  useEffect(() => {
+    setPicked(null);
+  }, [object?.uuid, stored?.key, selectOnly]);
   // `stored` is replaced by every reshape, so it is the only dependency the
   // handle positions need.
   const handles = useMemo(
@@ -121,28 +131,75 @@ export default function CurveHandles({ object, onChange }) {
           />
         </lineSegments>
       )}
-      {handles.points.map((handle) => (
-        <mesh
-          key={handle.key}
-          position={handle.position}
-          renderOrder={1002}
-          scale={drag?.key === handle.key ? 1.35 : 1}
-          onPointerDown={(event) => {
-            event.stopPropagation();
-            const world = new THREE.Vector3();
-            event.object.getWorldPosition(world);
-            setDrag({ key: handle.key, anchor: world.toArray() });
-          }}
-        >
-          <sphereGeometry args={[0.07, 16, 12]} />
-          <meshBasicMaterial
-            color={handle.kind === "end" ? END_COLOR : SHAPE_COLOR}
-            depthTest={false}
-            depthWrite={false}
-            toneMapped={false}
-          />
-        </mesh>
-      ))}
+      {handles.points.map((handle) => {
+        const dragged = drag?.key === handle.key;
+        const active = picked === handle.key;
+        return (
+          <group key={handle.key} position={handle.position}>
+            {/* Invisible, larger target: the visible dot is only a few pixels. */}
+            <mesh
+              scale={active ? 1.55 : dragged ? 1.35 : 1}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                if (selectOnly) {
+                  setPicked(handle.key);
+                  return;
+                }
+                const world = new THREE.Vector3();
+                event.object.getWorldPosition(world);
+                setPicked(null);
+                setDrag({ key: handle.key, anchor: world.toArray() });
+              }}
+              onClick={(event) => event.stopPropagation()}
+              onPointerOver={(event) => {
+                event.stopPropagation();
+                gl.domElement.style.cursor = selectOnly ? "pointer" : "grab";
+              }}
+              onPointerOut={() => {
+                gl.domElement.style.cursor = "";
+              }}
+            >
+              <sphereGeometry args={[0.17, 12, 8]} />
+              <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+            </mesh>
+            <mesh
+              renderOrder={1002}
+              scale={active ? 1.55 : dragged ? 1.35 : 1}
+            >
+              <sphereGeometry args={[0.07, 16, 12]} />
+              <meshBasicMaterial
+                color={handle.kind === "end" ? END_COLOR : SHAPE_COLOR}
+                depthTest={false}
+                depthWrite={false}
+                toneMapped={false}
+              />
+            </mesh>
+            {active && (
+              <mesh scale={2.1} renderOrder={1003}>
+                <sphereGeometry args={[0.07, 16, 12]} />
+                <meshBasicMaterial
+                  color="#ffffff"
+                  wireframe
+                  transparent
+                  opacity={0.9}
+                  depthTest={false}
+                  depthWrite={false}
+                  toneMapped={false}
+                />
+              </mesh>
+            )}
+            {active && (
+              <Html
+                position={[0.11, 0.11, 0]}
+                style={{ pointerEvents: "none" }}
+                zIndexRange={[4, 0]}
+              >
+                <span className="curve-handle-tag">{handle.label || handle.key}</span>
+              </Html>
+            )}
+          </group>
+        );
+      })}
     </group>
   );
 }
@@ -150,9 +207,11 @@ export default function CurveHandles({ object, onChange }) {
 CurveHandles.propTypes = {
   object: PropTypes.object,
   onChange: PropTypes.func,
+  selectOnly: PropTypes.bool,
 };
 
 CurveHandles.defaultProps = {
   object: null,
   onChange: null,
+  selectOnly: false,
 };

@@ -445,7 +445,11 @@ export default function StudioCanvas({
           />
           <CursorBridge apiRef={cursorApi} />
           {selected?.userData?.studioCurve && (
-            <CurveHandles object={selected} onChange={onCurveChange} />
+            <CurveHandles
+              object={selected}
+              onChange={onCurveChange}
+              selectOnly={transformMode === "select"}
+            />
           )}
           <TransformGizmo
             object={selected}
@@ -485,7 +489,7 @@ StudioCanvas.propTypes = {
   readyKey: PropTypes.string.isRequired,
   selected: PropTypes.object,
   selection: PropTypes.arrayOf(PropTypes.object),
-  transformMode: PropTypes.oneOf(["translate", "rotate", "scale"]).isRequired,
+  transformMode: PropTypes.oneOf(["select", "translate", "rotate", "scale"]).isRequired,
   scenePanelOpen: PropTypes.bool,
   cursorApi: PropTypes.shape({ current: PropTypes.any }),
   focusApi: PropTypes.shape({ current: PropTypes.any }),

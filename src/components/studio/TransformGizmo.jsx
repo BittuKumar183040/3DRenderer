@@ -7,7 +7,8 @@ import { TransformControls } from "@react-three/drei";
  * drag start/end so a click on the gizmo does not clear the selection.
  */
 export default function TransformGizmo({ object, mode, onBusyChange }) {
-  if (!object) return null;
+  // The select tool never shows a gizmo: it only picks.
+  if (!object || mode === "select") return null;
 
   const busy = () => onBusyChange?.(true);
   const idle = () => {
@@ -28,6 +29,6 @@ export default function TransformGizmo({ object, mode, onBusyChange }) {
 
 TransformGizmo.propTypes = {
   object: PropTypes.object,
-  mode: PropTypes.oneOf(["translate", "rotate", "scale"]).isRequired,
+  mode: PropTypes.oneOf(["select", "translate", "rotate", "scale"]).isRequired,
   onBusyChange: PropTypes.func,
 };
