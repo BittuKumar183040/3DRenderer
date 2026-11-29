@@ -38,6 +38,14 @@ function App() {
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
 
+  // The app ships its own right-click menus, so the browser menu is never
+  // shown anywhere on the site.
+  useEffect(() => {
+    const blockNativeMenu = (event) => event.preventDefault();
+    document.addEventListener("contextmenu", blockNativeMenu);
+    return () => document.removeEventListener("contextmenu", blockNativeMenu);
+  }, []);
+
   // A viewer or the studio owns the whole viewport, so the document itself
   // must not scroll.
   useEffect(() => {

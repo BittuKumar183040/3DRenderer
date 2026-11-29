@@ -702,6 +702,50 @@ export default function StudioPage({ onExit }) {
     });
   }, []);
 
+  /** Finds a scene node by its uuid across every inserted object. */
+  const findNode = useCallback(
+    (uuid) => {
+      for (const model of models) {
+        let found = null;
+        model.object?.traverse?.((node) => {
+          if (!found && node.uuid === uuid) found = node;
+        });
+        if (found) return found;
+      }
+      return null;
+    },
+    [models]
+  );
+
+  // Right-clicking anywhere in the studio (docks, toolbar, empty overlay) opens
+  // the app's own menu instead of the browser's. The viewport already handles
+  // its own right click so the picked 3D point is kept.
+  const handleStudioContextMenu = useCallback(
+    (event) => {
+      const target = event.target;
+      if (target.closest?.("canvas")) return;
+      if (target.closest?.(".studio-dialog-veil")) return;
+      event.preventDefault();
+
+      // Right-clicking a scene-tree row selects its object, like the viewport.
+      const row = target.closest?.(".tree-row[data-node-id]");
+      const node = row ? findNode(row.getAttribute("data-node-id")) : null;
+      if (node) {
+        let root = node;
+        for (let current = node; current; current = current.parent) {
+          if (current.userData?.studioModelId) {
+            root = current;
+            break;
+          }
+        }
+        setSelection([root]);
+      }
+
+      setContextMenu({ x: event.clientX, y: event.clientY, point: null });
+    },
+    [findNode]
+  );
+
   useEffect(() => {
     keyActions.current = {
       delete: removeSelection,
@@ -1113,6 +1157,7 @@ export default function StudioPage({ onExit }) {
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={onDrop}
+      onContextMenu={handleStudioContextMenu}
     >
       <div className="studio-canvas">
         <StudioCanvas

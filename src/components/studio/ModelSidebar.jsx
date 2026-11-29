@@ -62,6 +62,7 @@ function NodeRow({
         className={`tree-row${picked ? " is-selected" : ""}${secondary ? " is-secondary" : ""}`}
         style={{ paddingLeft: `${8 + depth * 13}px` }}
         role="treeitem"
+        data-node-id={node.uuid}
         aria-selected={picked}
         aria-expanded={children.length ? open : undefined}
         tabIndex={0}
