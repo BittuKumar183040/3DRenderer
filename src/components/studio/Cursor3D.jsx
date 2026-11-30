@@ -1,14 +1,18 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import PropTypes from "prop-types";
+import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
 const RADIUS = 0.275;
 const SEGMENTS = 84;
+const SCREEN_RADIUS = 16; // pixels, like Blender's cursor
 const RED = new THREE.Color("#e2493d");
 const WHITE = new THREE.Color("#ffffff");
 
 /** Red/white dashed ring plus crosshair, like the 3D cursor of a DCC tool. */
 export default function Cursor3D({ position, visible }) {
+  const groupRef = useRef(null);
+
   const geometry = useMemo(() => {
     const points = [];
     const colors = [];
@@ -54,10 +58,25 @@ export default function Cursor3D({ position, visible }) {
 
   useEffect(() => () => geometry.dispose(), [geometry]);
 
+  // Blender's cursor keeps the same screen size at every zoom level. Scaling
+  // the group by the world size of one pixel at the cursor's distance does
+  // exactly that for a perspective camera.
+  useFrame(({ camera, size }) => {
+    const group = groupRef.current;
+    if (!group || !size.height) return;
+    const distance = camera.position.distanceTo(group.position);
+    const worldPerPixel = camera.isPerspectiveCamera
+      ? (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * distance) / size.height
+      : 1;
+    const scale = (SCREEN_RADIUS * worldPerPixel) / RADIUS;
+    group.scale.setScalar(Math.max(scale, 1e-4));
+  });
+
   if (!visible) return null;
 
   return (
     <group
+      ref={groupRef}
       position={position}
       name="3D cursor"
       userData={{ studioSkipRay: true }}

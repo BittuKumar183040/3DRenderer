@@ -1,7 +1,7 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef } from "react";
 import PropTypes from "prop-types";
 import { Canvas, useThree } from "@react-three/fiber";
-import { Grid, OrbitControls } from "@react-three/drei";
+import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import CameraRig from "../renderer/Studio/shell/CameraRig";
 import Gizmo from "../renderer/Studio/shell/Gizmo";
@@ -13,6 +13,7 @@ import ModelInstance from "./ModelInstance";
 import SceneHelpers from "./SceneHelpers";
 import { consumePointerDrag } from "./pointerDrag";
 import Cursor3D from "./Cursor3D";
+import StudioGrid from "./StudioGrid";
 import CurveHandles from "./CurveHandles";
 import TransformGizmo from "./TransformGizmo";
 import { MODEL_TARGET_SIZE } from "./loadModel";
@@ -336,7 +337,6 @@ export default function StudioCanvas({
   onCurveChange,
 }) {
   const gizmoBusy = useRef(false);
-  const gridRef = useRef(null);
   const objects = useMemo(
     () => models.map((model) => model.object).filter(Boolean),
     [models]
@@ -345,20 +345,6 @@ export default function StudioCanvas({
     () => models.map((model) => model.object?.userData?.studioMixer).filter(Boolean),
     [models]
   );
-
-  // The grid is a transparent plane sitting a hair below y=0. Nudging it down
-  // and pushing it back in depth keeps coplanar ground meshes (a freshly added
-  // plane, for example) from z-fighting with the grid lines, and disabling
-  // depth writes stops the transparent grid from occluding anything.
-  useEffect(() => {
-    const material = gridRef.current?.material;
-    if (!material) return;
-    material.polygonOffset = true;
-    material.polygonOffsetFactor = 1;
-    material.polygonOffsetUnits = 1;
-    material.depthWrite = false;
-    material.needsUpdate = true;
-  }, [view.grid]);
 
   const handleBusy = useCallback((busy) => {
     gizmoBusy.current = busy;
@@ -369,7 +355,7 @@ export default function StudioCanvas({
       shadows
       dpr={[1, 2]}
       gl={{ preserveDrawingBuffer: true, antialias: true }}
-      camera={{ position: [9, 7, 11], fov: 45, near: 0.1, far: 400 }}
+      camera={{ position: [9, 7, 11], fov: 45, near: 0.1, far: 2000 }}
       onPointerMissed={(event) => {
         if (consumePointerDrag()) return;
         if (!gizmoBusy.current) onSelect(null, event);
@@ -393,7 +379,12 @@ export default function StudioCanvas({
       />
       <directionalLight position={[-8, 5, -6]} intensity={brightness * 0.7} />
 
-      <OrbitControls makeDefault autoRotate={view.autoRotate} autoRotateSpeed={1.2} />
+      <OrbitControls
+        makeDefault
+        autoRotate={view.autoRotate}
+        autoRotateSpeed={1.2}
+        maxDistance={800}
+      />
       <CameraRig view={cameraView} />
 
       <Suspense fallback={null}>
@@ -410,23 +401,7 @@ export default function StudioCanvas({
         ))}
       </Suspense>
 
-      {view.grid && (
-        <Grid
-          ref={gridRef}
-          name="Studio grid"
-          position={[0, -0.005, 0]}
-          side={THREE.DoubleSide}
-          infiniteGrid
-          cellSize={1}
-          cellThickness={0.6}
-          cellColor="#cdcedb"
-          sectionSize={5}
-          sectionThickness={1}
-          sectionColor="#b3abdd"
-          fadeDistance={55}
-          fadeStrength={1.4}
-        />
-      )}
+      {view.grid && <StudioGrid />}
 
       {view.helpers && (
         <SceneHelpers models={models} selected={selected} onSelect={onSelect} />
