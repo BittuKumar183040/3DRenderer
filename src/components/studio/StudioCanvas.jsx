@@ -110,6 +110,11 @@ function CursorPointer({ objects, enabled, onPlace, onHold, onContextMenu }) {
     let holdStart = null;
     let holdPoint = null;
     let rightStart = null;
+    // Pointers currently down on the canvas. A second finger means the user is
+    // pinching or two-finger orbiting the view, which must never count as a
+    // cursor hold, so the whole gesture is cancelled until every finger lifts.
+    const activePointers = new Set();
+    let multiTouch = false;
 
     const pointAt = ({ clientX, clientY }) => {
       const rect = element.getBoundingClientRect();
@@ -154,6 +159,13 @@ function CursorPointer({ objects, enabled, onPlace, onHold, onContextMenu }) {
     };
 
     const handleDown = (event) => {
+      activePointers.add(event.pointerId);
+      if (activePointers.size > 1) {
+        // Pinch zoom / two-finger orbit: abort the hold for good.
+        multiTouch = true;
+        stopHold();
+        return;
+      }
       if (event.button === 2) {
         rightStart = { x: event.clientX, y: event.clientY };
         return;
@@ -170,6 +182,10 @@ function CursorPointer({ objects, enabled, onPlace, onHold, onContextMenu }) {
     };
 
     const handleMove = (event) => {
+      if (multiTouch || activePointers.size > 1) {
+        stopHold();
+        return;
+      }
       holdPoint = { clientX: event.clientX, clientY: event.clientY };
       if (
         holdStart &&
@@ -180,6 +196,13 @@ function CursorPointer({ objects, enabled, onPlace, onHold, onContextMenu }) {
     };
 
     const handleUp = (event) => {
+      activePointers.delete(event.pointerId);
+      if (multiTouch) {
+        if (activePointers.size === 0) multiTouch = false;
+        rightStart = null;
+        stopHold();
+        return;
+      }
       if (event.button === 2) {
         const start = rightStart;
         rightStart = null;
@@ -205,21 +228,50 @@ function CursorPointer({ objects, enabled, onPlace, onHold, onContextMenu }) {
 
     const handleContextMenu = (event) => event.preventDefault();
 
+    // A hold ends wherever the pointer is released, and a browser switch or a
+    // cancelled touch must never leave the hint on screen.
+    const handleWindowUp = (event) => {
+      activePointers.delete(event.pointerId);
+      if (activePointers.size === 0) multiTouch = false;
+      if (!element.contains(event.target)) stopHold();
+    };
+    const abortHold = () => {
+      activePointers.clear();
+      multiTouch = false;
+      rightStart = null;
+      stopHold();
+    };
+
+    // A cancelled pointer never reports pointerup, so its id must be dropped
+    // here or the next single tap would still look like a two-finger gesture.
+    const handleCancel = (event) => {
+      if (event?.pointerId !== undefined) activePointers.delete(event.pointerId);
+      if (activePointers.size === 0) multiTouch = false;
+      rightStart = null;
+      stopHold();
+    };
+
     element.addEventListener("pointerdown", handleDown);
     element.addEventListener("pointermove", handleMove);
     element.addEventListener("pointerup", handleUp);
-    element.addEventListener("pointercancel", stopHold);
+    element.addEventListener("pointercancel", handleCancel);
     element.addEventListener("pointerleave", stopHold);
     element.addEventListener("contextmenu", handleContextMenu);
+    window.addEventListener("pointerup", handleWindowUp);
+          window.addEventListener("pointercancel", handleCancel);
+    window.addEventListener("blur", abortHold);
 
     return () => {
       stopHold();
       element.removeEventListener("pointerdown", handleDown);
       element.removeEventListener("pointermove", handleMove);
       element.removeEventListener("pointerup", handleUp);
-      element.removeEventListener("pointercancel", stopHold);
+      element.removeEventListener("pointercancel", handleCancel);
       element.removeEventListener("pointerleave", stopHold);
       element.removeEventListener("contextmenu", handleContextMenu);
+      window.removeEventListener("pointerup", handleWindowUp);
+      window.removeEventListener("pointercancel", handleCancel);
+      window.removeEventListener("blur", abortHold);
     };
   }, [enabled, gl, camera, onPlace, onHold, onContextMenu]);
 
