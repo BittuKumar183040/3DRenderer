@@ -29,6 +29,7 @@ function buildObject(model) {
  */
 export default function ModelInstance({
   model,
+  selectedParent,
   position,
   onReady,
   onDetach,
@@ -37,6 +38,7 @@ export default function ModelInstance({
 }) {
   const [object, setObject] = useState(null);
   const positionRef = useRef(position);
+  const firstClick = useRef(null);
 
   useEffect(() => {
     positionRef.current = position;
@@ -120,6 +122,8 @@ export default function ModelInstance({
     <primitive
       object={object}
       onClick={(event) => {
+        const previous = firstClick.current;
+        firstClick.current = null;
         // Raycasting still hits invisible meshes, so walk up the parents and
         // ignore clicks on anything the user has hidden.
         for (let node = event.object; node; node = node.parent) {
@@ -129,15 +133,33 @@ export default function ModelInstance({
         // (or releasing over one) must not change the selection.
         if (consumePointerDrag()) return;
         event.stopPropagation();
-        // The whole inserted object is selected; its parts stay reachable from
-        // the scene tree. Shift extends the selection with a secondary object.
-        onSelect(object, event.nativeEvent || event);
+        const click = event.nativeEvent || event;
+        if (click.detail === 1 && !click.shiftKey) {
+          // Remember the selection before the first click selects the root.
+          firstClick.current = { parent: selectedParent, hit: event.object };
+        }
+        if (click.detail === 2 && !click.shiftKey && selectedParent === object &&
+            previous?.parent && previous.hit === event.object) {
+          let hit = event.object;
+          let insideParent = false;
+          for (let node = event.object; node; node = node.parent) {
+            if (node.userData?.studioHelper) hit = node.parent;
+            if (node === previous.parent) insideParent = true;
+            if (node === object) break;
+          }
+          if (insideParent && hit && hit !== previous.parent) {
+            onSelect(hit, click);
+            return;
+          }
+        }
+        onSelect(object, click);
       }}
     />
   );
 }
 
 ModelInstance.propTypes = {
+  selectedParent: PropTypes.object,
   model: PropTypes.shape({
     id: PropTypes.string.isRequired,
     name: PropTypes.string.isRequired,

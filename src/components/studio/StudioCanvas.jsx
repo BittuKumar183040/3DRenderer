@@ -444,6 +444,7 @@ export default function StudioCanvas({
           <ModelInstance
             key={model.id}
             model={model}
+            selectedParent={selection?.length === 1 ? selected : null}
             position={model.position}
             onReady={onReady}
             onDetach={onDetach}
