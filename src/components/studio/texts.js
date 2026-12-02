@@ -16,6 +16,9 @@ export const TEXT_FONTS = [
   { key: "spacegrotesk", label: "Space Grotesk", bold: true },
   { key: "playfairdisplay", label: "Playfair Display", bold: true },
   { key: "bebasneue", label: "Bebas Neue", bold: false },
+  { key: "helvetiker", label: "Helvetiker", bold: true },
+  { key: "optimer", label: "Optimer", bold: true },
+  { key: "gentilis", label: "Gentilis", bold: true },
   { key: "lobster", label: "Lobster", bold: false },
   { key: "pacifico", label: "Pacifico", bold: false },
 ];
@@ -23,6 +26,12 @@ export const TEXT_FONTS = [
 export const TEXT_FONT_KEYS = TEXT_FONTS.map((font) => font.key);
 
 const LOADERS = {
+  "gentilis-bold": () => import("three/examples/fonts/gentilis_bold.typeface.json"),
+  "gentilis": () => import("three/examples/fonts/gentilis_regular.typeface.json"),
+  "optimer-bold": () => import("three/examples/fonts/optimer_bold.typeface.json"),
+  "optimer": () => import("three/examples/fonts/optimer_regular.typeface.json"),
+  "helvetiker-bold": () => import("three/examples/fonts/helvetiker_bold.typeface.json"),
+  "helvetiker": () => import("three/examples/fonts/helvetiker_regular.typeface.json"),
   roboto: () => import("./fonts/roboto.json"),
   "roboto-bold": () => import("./fonts/roboto-bold.json"),
   montserrat: () => import("./fonts/montserrat.json"),
@@ -130,11 +139,11 @@ function syncUnderline(mesh, params) {
   const width = box ? box.max.x - box.min.x : params.size * params.value.length;
   const depth = box ? Math.max(box.max.z - box.min.z, params.depth) : params.depth;
   const underline = new THREE.Mesh(
-    new THREE.BoxGeometry(width, 0.035, depth * 0.5),
+    new THREE.BoxGeometry(width, params.size * 0.04, depth * 0.5),
     new THREE.MeshStandardMaterial({ color: "#5a5d70", roughness: 0.55 })
   );
   underline.name = "Underline";
-  underline.position.set(0, 0.02, depth * 0.25);
+  underline.position.set(0, box.min.y - params.size * 0.08, 0);
   underline.castShadow = true;
   underline.userData = { studioUnderline: true, studioHelper: true };
   mesh.add(underline);
@@ -149,7 +158,7 @@ export async function createText(options = "Text") {
   const geometry = await buildGeometry(params);
   const mesh = new THREE.Mesh(
     geometry,
-    new THREE.MeshStandardMaterial({ color: "#5a5d70", roughness: 0.55, metalness: 0.05 })
+    new THREE.MeshStandardMaterial({ color: "#5a5d70", roughness: 0.55, metalness: 0.05, side: THREE.DoubleSide })
   );
   mesh.name = params.value;
   mesh.castShadow = true;

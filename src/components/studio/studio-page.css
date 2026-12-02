@@ -1832,11 +1832,15 @@
 }
 
 .ai-chat.is-collapsed {
+  z-index: 20;
+  width: max-content;
+  pointer-events: none;
   display: flex;
   justify-content: center;
 }
 
 .ai-chat-launch {
+  pointer-events: auto;
   display: inline-flex;
   align-items: center;
   gap: 7px;

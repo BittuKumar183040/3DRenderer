@@ -51,6 +51,7 @@ function svgToGroup(data) {
     });
     path.toShapes(true).forEach((shape) => {
       const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape, 16), material);
+      mesh.scale.y = -1;
       mesh.name = `SVG shape ${group.children.length + 1}`;
       group.add(mesh);
     });
