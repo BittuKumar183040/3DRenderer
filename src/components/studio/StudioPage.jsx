@@ -16,7 +16,6 @@ import SelectionPanel from "./SelectionPanel";
 import MultiSelectionPanel from "./MultiSelectionPanel";
 import PrimitiveDialog from "./PrimitiveDialog";
 import SceneContextMenu from "./SceneContextMenu";
-import AiChat from "./AiChat";
 import STUDIO_LIBRARY from "./library";
 import {
   PRIMITIVES,
@@ -1443,7 +1442,6 @@ export default function StudioPage({ onExit }) {
 
       <LoadingOverlay name={latestModel?.name} />
 
-      <AiChat />
 
       <input
         ref={fileInputRef}
