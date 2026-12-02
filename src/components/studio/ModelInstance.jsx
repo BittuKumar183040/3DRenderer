@@ -134,11 +134,12 @@ export default function ModelInstance({
         if (consumePointerDrag()) return;
         event.stopPropagation();
         const click = event.nativeEvent || event;
-        if (click.detail === 1 && !click.shiftKey) {
+        if (!click.shiftKey && click.detail > 0 &&
+            (click.detail === 1 || previous?.hit !== event.object)) {
           // Remember the selection before the first click selects the root.
           firstClick.current = { parent: selectedParent, hit: event.object };
         }
-        if (click.detail === 2 && !click.shiftKey && selectedParent === object &&
+        if (click.detail > 1 && !click.shiftKey && selectedParent === object &&
             previous?.parent && previous.hit === event.object) {
           let hit = event.object;
           let insideParent = false;
@@ -147,7 +148,10 @@ export default function ModelInstance({
             if (node === previous.parent) insideParent = true;
             if (node === object) break;
           }
-          if (insideParent && hit && hit !== previous.parent) {
+          // Siblings share an immediate scene-tree parent. Exclude the model
+          // root: different inserted models can share the canvas scene parent.
+          const isSibling = hit && hit !== object && hit.parent === previous.parent.parent;
+          if ((insideParent || isSibling) && hit && hit !== previous.parent) {
             onSelect(hit, click);
             return;
           }
