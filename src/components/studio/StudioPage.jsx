@@ -1,3 +1,4 @@
+import { setObjectOrigin } from "./setObjectOrigin";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import * as THREE from "three";
@@ -15,7 +16,6 @@ import SelectionPanel from "./SelectionPanel";
 import MultiSelectionPanel from "./MultiSelectionPanel";
 import PrimitiveDialog from "./PrimitiveDialog";
 import SceneContextMenu from "./SceneContextMenu";
-import AiChat from "./AiChat";
 import STUDIO_LIBRARY from "./library";
 import {
   PRIMITIVES,
@@ -691,6 +691,12 @@ export default function StudioPage({ onExit }) {
 
   // Opens the Windows 11 style context menu where the viewport was right
   // clicked, selecting the object under the pointer first.
+  const setOrigin = (placement) => {
+    if (!setObjectOrigin(selected, placement, cursor)) return;
+    setSelection([selected]);
+    setNotice("Origin set to " + placement.toLowerCase());
+  };
+
   const openContextMenu = useCallback(({ x, y, point, object }) => {
     if (object) {
       let root = object;
@@ -1248,8 +1254,7 @@ export default function StudioPage({ onExit }) {
             <h1>Start your scene</h1>
             <p>
               Drop a 3D model anywhere, pick one from the library, or add a basic
-              mesh. New models appear at the 3D cursor. Everything stays on your
-              device.
+              mesh. New models appear at the 3D cursor.
             </p>
             <div className="studio-empty-actions">
               <button type="button" className="st-btn is-primary" onClick={openPicker}>
@@ -1390,6 +1395,7 @@ export default function StudioPage({ onExit }) {
 
       {selection.length === 1 && (
         <SelectionPanel
+          onSetOrigin={setOrigin}
           open={inspectorOpen}
           object={selected}
           root={sceneRoot}
@@ -1436,7 +1442,6 @@ export default function StudioPage({ onExit }) {
 
       <LoadingOverlay name={latestModel?.name} />
 
-      <AiChat />
 
       <input
         ref={fileInputRef}
@@ -1468,6 +1473,7 @@ export default function StudioPage({ onExit }) {
       )}
 
       <SceneContextMenu
+        onSetOrigin={selection.length === 1 ? setOrigin : undefined}
         open={Boolean(contextMenu)}
         position={contextMenu}
         point={contextMenu?.point || null}

@@ -73,26 +73,26 @@ function convert(ttfPath, familyName) {
     const outline = [];
     path.commands.forEach((command) => {
       if (command.type === "M") {
-        outline.push("m", n(command.x * scale), n(command.y * scale));
+        outline.push("m", n(command.x * scale), n(-command.y * scale));
       } else if (command.type === "L") {
-        outline.push("l", n(command.x * scale), n(command.y * scale));
+        outline.push("l", n(command.x * scale), n(-command.y * scale));
       } else if (command.type === "Q") {
         outline.push(
           "q",
           n(command.x * scale),
-          n(command.y * scale),
+          n(-command.y * scale),
           n(command.x1 * scale),
-          n(command.y1 * scale)
+          n(-command.y1 * scale)
         );
       } else if (command.type === "C") {
         outline.push(
           "b",
           n(command.x * scale),
-          n(command.y * scale),
+          n(-command.y * scale),
           n(command.x1 * scale),
-          n(command.y1 * scale),
+          n(-command.y1 * scale),
           n(command.x2 * scale),
-          n(command.y2 * scale)
+          n(-command.y2 * scale)
         );
       }
     });

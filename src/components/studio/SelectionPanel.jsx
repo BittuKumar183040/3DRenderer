@@ -1,3 +1,4 @@
+import OriginControl from "./OriginControl";
 import { useEffect, useMemo, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import * as THREE from "three";
@@ -169,6 +170,7 @@ function assignSlots(mesh, list) {
  * the panel to a slim bar so the viewport keeps the selection but gains room.
  */
 export default function SelectionPanel({
+  onSetOrigin,
   open,
   object,
   root,
@@ -613,6 +615,7 @@ export default function SelectionPanel({
 
         <section className="inspector-section">
           <h3>Object</h3>
+            <OriginControl onChange={onSetOrigin} />
           <div className="inspector-actions">
             <button
               type="button"
@@ -1319,6 +1322,7 @@ export default function SelectionPanel({
 }
 
 SelectionPanel.propTypes = {
+  onSetOrigin: PropTypes.func,
   open: PropTypes.bool,
   object: PropTypes.object.isRequired,
   root: PropTypes.object,

@@ -16,7 +16,6 @@ import {
   Play,
   RotateCw,
   Search,
-  ShieldCheck,
   Sparkles,
   UploadCloud,
 } from "lucide-react";
@@ -87,12 +86,6 @@ const STUDIO_FEATURES = [
     Icon: Grid2X2,
     title: "Camera and grid",
     copy: "Frame any selection, jump to ISO, front, top or right views and toggle grid, wireframe and isolate.",
-  },
-  {
-    key: "privacy",
-    Icon: ShieldCheck,
-    title: "Stays on device",
-    copy: "Files open locally in the browser. Nothing is uploaded, nothing is stored and no account is needed.",
   },
 ];
 
@@ -237,7 +230,6 @@ const FileUpload = ({ fileData, onOpenStudio = () => {} }) => {
       >
         <div className="drop-card-head">
           <span className="drop-chip">IMPORT</span>
-          <span className="drop-local"><span className="live-dot" /> Stays on device</span>
         </div>
         <div className="drop-visual">
           <div className="drop-orbit orbit-one" />
@@ -344,7 +336,6 @@ const FileUpload = ({ fileData, onOpenStudio = () => {} }) => {
         <div className="showcase-stats">
           <div><b>7</b><span>file formats in one canvas</span></div>
           <div><b>5</b><span>object families to add</span></div>
-          <div><b>0</b><span>files uploaded, ever</span></div>
         </div>
       </div>
 
@@ -421,7 +412,7 @@ const FileUpload = ({ fileData, onOpenStudio = () => {} }) => {
           </a>
           · Built for the browser
         </span>
-        <span>Your files stay on your device · GLB · FBX · SVG · VTK · GLSL</span>
+        <span>GLB · FBX · SVG · VTK · GLSL</span>
       </div>
     </footer>
 

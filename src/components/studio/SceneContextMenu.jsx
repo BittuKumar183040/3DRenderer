@@ -1,3 +1,4 @@
+import OriginControl from "./OriginControl";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import PropTypes from "prop-types";
 import {
@@ -113,6 +114,7 @@ const Separator = () => <div className="scm-separator" role="separator" />;
  * keyboard.
  */
 export default function SceneContextMenu({
+  onSetOrigin,
   open,
   position,
   point,
@@ -264,6 +266,7 @@ export default function SceneContextMenu({
               onClick={run(onIsolate)}
             />
             <Item icon={Focus} label="Frame selection" shortcut="Ctrl+Alt+F" onClick={run(onFocus)} />
+            {onSetOrigin && <OriginControl onChange={(value) => { onSetOrigin(value); onClose(); }} />}
             <Separator />
           </>
         )}
@@ -443,6 +446,7 @@ export default function SceneContextMenu({
 }
 
 SceneContextMenu.propTypes = {
+  onSetOrigin: PropTypes.func,
   open: PropTypes.bool,
   position: PropTypes.shape({ x: PropTypes.number, y: PropTypes.number }),
   point: PropTypes.arrayOf(PropTypes.number),
