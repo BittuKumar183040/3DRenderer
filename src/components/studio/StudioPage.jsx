@@ -77,6 +77,16 @@ const isDescendant = (parent, node) => {
  */
 export default function StudioPage({ onExit }) {
   const compact = useMediaQuery("(max-width: 760px)");
+  const [vibration, setVibration] = useState(() => {
+    try {
+      return localStorage.getItem("studio.vibration") !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const pulse = useCallback((duration) => {
+    if (vibration) navigator.vibrate?.(duration);
+  }, [vibration]);
 
   const [models, setModels] = useState([]);
   const [sceneRoot, setSceneRoot] = useState(null);
@@ -180,12 +190,16 @@ export default function StudioPage({ onExit }) {
     [urls]
   );
 
-  const placeCursor = useCallback((position) => setCursor(position), []);
+  const placeCursor = useCallback((position) => {
+    setCursor(position);
+    pulse(18);
+  }, [pulse]);
   const handleCursorHold = useCallback((holding) => setCursorHold(holding), []);
 
   // Shift-click extends the selection with a secondary object; a plain click
   // replaces it and clicking empty space clears it.
   const handleSelect = useCallback((object, event) => {
+    if (object) pulse(10);
     setSelection((prev) => {
       if (!object) return event?.shiftKey ? prev : [];
       if (event?.shiftKey) {
@@ -194,10 +208,11 @@ export default function StudioPage({ onExit }) {
       }
       return [object];
     });
-  }, []);
+  }, [pulse]);
 
   const addModels = useCallback((entries) => {
     if (!entries.length) return;
+    pulse(20);
     const point = cursorRef.current;
     const added = entries.map((entry) => ({
       ...entry,
@@ -214,7 +229,7 @@ export default function StudioPage({ onExit }) {
     pendingSelect.current = added[added.length - 1].id;
     setFitKey((value) => value + 1);
     setNotice("");
-  }, []);
+  }, [pulse]);
 
   // Adds an already-built object (group, duplicate, boolean result) as a new
   // scene entry without any loading or normalising.
@@ -867,8 +882,20 @@ export default function StudioPage({ onExit }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const toggleView = (key) =>
+  const toggleView = (key) => {
+    if (key === "vibration") {
+      const enabled = !vibration;
+      setVibration(enabled);
+      navigator.vibrate?.(enabled ? 12 : 0);
+      try {
+        localStorage.setItem("studio.vibration", enabled ? "on" : "off");
+      } catch {
+        // Keep the preference for this session when storage is unavailable.
+      }
+      return;
+    }
     setView((current) => ({ ...current, [key]: !current[key] }));
+  };
 
   // On small screens both docks are bottom sheets, so only one may be open.
   const toggleScene = () => {
@@ -1360,7 +1387,7 @@ export default function StudioPage({ onExit }) {
             }}
             onReset={resetScene}
             disable={["random", "camera"]}
-            view={view}
+            view={{ ...view, vibration }}
             onViewChange={toggleView}
             canIsolate={Boolean(selected)}
             onCameraView={(dir) => setCameraView((current) => ({ dir, n: current.n + 1 }))}

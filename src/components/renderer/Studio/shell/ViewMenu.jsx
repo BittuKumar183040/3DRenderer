@@ -101,6 +101,21 @@ export default function ViewMenu({ view, onChange, onCameraView, canIsolate }) {
           <span>Isolate selection</span>
           <i className={view.isolate && canIsolate ? "is-on" : ""} />
         </button>
+        {view.vibration !== undefined && (
+          <>
+            <span className="view-label">Settings</span>
+            <button
+              type="button"
+              role="menuitemcheckbox"
+              aria-checked={view.vibration}
+              className="view-switch"
+              onClick={() => onChange("vibration")}
+            >
+              <span>Vibration</span>
+              <i className={view.vibration ? "is-on" : ""} />
+            </button>
+          </>
+        )}
       </div>
     </div>
   );
@@ -111,6 +126,7 @@ ViewMenu.propTypes = {
     grid: PropTypes.bool,
     isolate: PropTypes.bool,
     helpers: PropTypes.bool,
+    vibration: PropTypes.bool,
   }).isRequired,
   onChange: PropTypes.func.isRequired,
   onCameraView: PropTypes.func.isRequired,
