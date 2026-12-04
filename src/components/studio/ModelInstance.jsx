@@ -111,6 +111,16 @@ export default function ModelInstance({
       if (!node.isMesh || node.userData?.studioHelper) return;
       node.castShadow = true;
       node.receiveShadow = true;
+      // Alpha-blended surfaces (a glTF BLEND wallpaper, glass, decals) are
+      // drawn after the opaque pass without writing depth by default. The
+      // ground grid is drawn last and depth-tested, so without a depth entry
+      // those surfaces get grid lines painted across them. Writing depth makes
+      // the grid hide behind them, while lines truly in front of them (camera
+      // below the floor) still draw over.
+      const materials = Array.isArray(node.material) ? node.material : [node.material];
+      materials.forEach((material) => {
+        if (material?.transparent) material.depthWrite = true;
+      });
     });
     onReady(model.id, object);
     return () => onDetach(model.id);

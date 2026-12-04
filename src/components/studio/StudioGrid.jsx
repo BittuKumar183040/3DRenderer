@@ -144,6 +144,13 @@ export default function StudioGrid({
 
     const mesh = meshRef.current;
     if (!mesh) return;
+    // Blender-like rule: while the camera is above the floor the grid must
+    // never paint over objects standing on it, so it is drawn before every
+    // other transparent object. From below the floor the plane genuinely sits
+    // between the camera and the scene, so it is drawn last and depth-tested
+    // instead; models with BLEND materials write depth (see ModelInstance) so
+    // lines behind them stay hidden and lines in front of them draw over.
+    mesh.renderOrder = camera.position.y < 0 ? 1 : -1;
     // Follow the orbit target so the plane stays "infinite" no matter how far
     // the user drags the view.
     mesh.position.set(target.x, -0.005, target.z);
@@ -156,10 +163,9 @@ export default function StudioGrid({
       name="Studio grid"
       rotation-x={-Math.PI / 2}
       frustumCulled={false}
-      // Draw before every other transparent object. Alpha-blended models (a
-      // glTF BLEND wallpaper, glass, decals) do not write depth, so a grid
-      // sorted after them would paint its lines straight across their
-      // surfaces; going first lets them blend over the ground instead.
+      // Order is decided per frame from the camera side of the floor (above:
+      // drawn first, below: drawn last so the plane can occlude and be
+      // occluded correctly). Gizmos and helpers use much higher orders.
       renderOrder={-1}
     >
       <planeGeometry args={[1, 1]} />
