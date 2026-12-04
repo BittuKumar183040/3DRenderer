@@ -151,7 +151,17 @@ export default function StudioGrid({
   });
 
   return (
-    <mesh ref={meshRef} name="Studio grid" rotation-x={-Math.PI / 2} frustumCulled={false}>
+    <mesh
+      ref={meshRef}
+      name="Studio grid"
+      rotation-x={-Math.PI / 2}
+      frustumCulled={false}
+      // Draw before every other transparent object. Alpha-blended models (a
+      // glTF BLEND wallpaper, glass, decals) do not write depth, so a grid
+      // sorted after them would paint its lines straight across their
+      // surfaces; going first lets them blend over the ground instead.
+      renderOrder={-1}
+    >
       <planeGeometry args={[1, 1]} />
       <shaderMaterial
         uniforms={uniforms}
