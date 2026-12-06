@@ -30,7 +30,14 @@ export const LIGHT_RANGES = {
 function configureShadow(light, size = 1024) {
   light.castShadow = true;
   light.shadow.mapSize.set(size, size);
-  light.shadow.bias = -0.0008;
+  // A negative bias (the usual acne fix) makes fragments ever so slightly
+  // closer to the lamp than the recorded depth, which lets light leak out
+  // along grazing and contact areas of a flat floor: a thin bright line where
+  // the floor should be in shadow. Inserted lamps light a studio scene made of
+  // zero-thickness floor planes, so bias the other way by about one depth
+  // texel instead. Surfaces stay shadowed (no bright seams) while the shadow
+  // edge only creeps by a fraction of its own resolution.
+  light.shadow.bias = 0.0003;
   light.shadow.normalBias = 0.02;
   return light;
 }

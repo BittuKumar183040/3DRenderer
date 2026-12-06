@@ -424,6 +424,26 @@ function ShadowFit() {
       if (scratch.axis.lengthSq() < 1e-6) scratch.axis.set(0, -1, 0);
       scratch.axis.normalize();
 
+      const camera = light.shadow.camera;
+
+      if (camera.isPerspectiveCamera) {
+        // A point lamp records its shadow as six 90 degree cube faces, so a
+        // fragment is covered when its *distance* from the lamp is inside
+        // [near, far]. Measuring the scene along the lamp's aim direction (the
+        // directional-light formula) under-covers the moment the lamp is off
+        // to the side of the scene, and every floor fragment past that far
+        // plane is drawn fully lit - a bright band or line on the floor.
+        const distance = scratch.lightPos.distanceTo(scratch.sphere.center);
+        const near = Math.max(0.05, distance - radius);
+        const far = Math.max(near + 1, distance + radius + 1);
+        // Spot lamps keep their cone; only the depth range has to follow.
+        if (Math.abs(camera.near - near) < 1e-3 && Math.abs(camera.far - far) < 1e-3) return;
+        camera.near = near;
+        camera.far = far;
+        camera.updateProjectionMatrix();
+        return;
+      }
+
       scratch.offset.copy(scratch.sphere.center).sub(scratch.lightPos);
       const along = scratch.offset.dot(scratch.axis);
       scratch.offset.addScaledVector(scratch.axis, -along);
@@ -433,16 +453,6 @@ function ShadowFit() {
       const half = radius + across;
       const near = Math.max(0.1, along - radius);
       const far = Math.max(near + 1, along + radius + 1);
-      const camera = light.shadow.camera;
-
-      if (camera.isPerspectiveCamera) {
-        // Spot lamps keep their cone; only the depth range has to follow.
-        if (Math.abs(camera.near - near) < 1e-3 && Math.abs(camera.far - far) < 1e-3) return;
-        camera.near = near;
-        camera.far = far;
-        camera.updateProjectionMatrix();
-        return;
-      }
 
       if (
         Math.abs(camera.left + half) < 1e-3 &&
