@@ -1,6 +1,6 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef } from "react";
 import PropTypes from "prop-types";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import CameraRig from "../renderer/Studio/shell/CameraRig";
@@ -362,6 +362,111 @@ FocusBridge.propTypes = {
   apiRef: PropTypes.shape({ current: PropTypes.any }),
 };
 
+/**
+ * Fits the shadow camera of every shadow-casting light to the scene it has to
+ * cover.
+ *
+ * A light only casts inside its shadow camera, so a fixed box is wrong twice
+ * over: content larger than the box (a 20 x 20 floor with a lamp that used to
+ * cover 18 x 18) gets no shadow at all, and a lamp that happens to sit next to
+ * a caster leaves part of that caster in front of the near plane, which is
+ * dropped from the shadow map and leaves a hard, fully lit gap where the
+ * shadow should be. Both show up as a bright wedge between an object and its
+ * shadow. Blender solves this with an effectively unbounded sun; here the box
+ * and the depth range are recomputed from the visible meshes instead.
+ */
+function ShadowFit() {
+  const scene = useThree((state) => state.scene);
+  const scratch = useMemo(
+    () => ({
+      box: new THREE.Box3(),
+      sphere: new THREE.Sphere(),
+      lightPos: new THREE.Vector3(),
+      targetPos: new THREE.Vector3(),
+      axis: new THREE.Vector3(),
+      offset: new THREE.Vector3(),
+      lights: [],
+      frame: 0,
+    }),
+    []
+  );
+
+  useFrame(() => {
+    // Objects get added, moved and deleted while the user works, so refit
+    // often enough to follow them without doing it every frame.
+    scratch.frame += 1;
+    if (scratch.frame % 8 !== 1) return;
+
+    scratch.box.makeEmpty();
+    scene.traverse((node) => {
+      if (!node.isMesh || !node.visible) return;
+      if (node.userData?.studioHelper) return;
+      if (!node.castShadow && !node.receiveShadow) return;
+      scratch.box.expandByObject(node);
+    });
+    if (scratch.box.isEmpty()) return;
+    scratch.box.getBoundingSphere(scratch.sphere);
+    const radius = Math.max(scratch.sphere.radius, 0.5) + 0.5;
+
+    scratch.lights.length = 0;
+    scene.traverse((node) => {
+      if (node.isLight && node.castShadow && node.shadow) scratch.lights.push(node);
+    });
+
+    scratch.lights.forEach((light) => {
+      light.getWorldPosition(scratch.lightPos);
+      if (light.target) {
+        light.target.getWorldPosition(scratch.targetPos);
+      } else {
+        scratch.targetPos.set(0, 0, 0);
+      }
+      scratch.axis.copy(scratch.targetPos).sub(scratch.lightPos);
+      if (scratch.axis.lengthSq() < 1e-6) scratch.axis.set(0, -1, 0);
+      scratch.axis.normalize();
+
+      scratch.offset.copy(scratch.sphere.center).sub(scratch.lightPos);
+      const along = scratch.offset.dot(scratch.axis);
+      scratch.offset.addScaledVector(scratch.axis, -along);
+      // Sideways distance between the light axis and the scene, so a box
+      // centred on the axis still covers the whole sphere.
+      const across = scratch.offset.length();
+      const half = radius + across;
+      const near = Math.max(0.1, along - radius);
+      const far = Math.max(near + 1, along + radius + 1);
+      const camera = light.shadow.camera;
+
+      if (camera.isPerspectiveCamera) {
+        // Spot lamps keep their cone; only the depth range has to follow.
+        if (Math.abs(camera.near - near) < 1e-3 && Math.abs(camera.far - far) < 1e-3) return;
+        camera.near = near;
+        camera.far = far;
+        camera.updateProjectionMatrix();
+        return;
+      }
+
+      if (
+        Math.abs(camera.left + half) < 1e-3 &&
+        Math.abs(camera.right - half) < 1e-3 &&
+        Math.abs(camera.top - half) < 1e-3 &&
+        Math.abs(camera.bottom + half) < 1e-3 &&
+        Math.abs(camera.near - near) < 1e-3 &&
+        Math.abs(camera.far - far) < 1e-3
+      ) {
+        return;
+      }
+      camera.left = -half;
+      camera.right = half;
+      camera.top = half;
+      camera.bottom = -half;
+      camera.near = near;
+      camera.far = far;
+      camera.updateProjectionMatrix();
+    });
+  });
+
+  return null;
+}
+
 export default function StudioCanvas({
   models,
   sceneRoot,
@@ -430,6 +535,7 @@ export default function StudioCanvas({
         shadow-camera-far={40}
       />
       <directionalLight position={[-8, 5, -6]} intensity={brightness * 0.7} />
+      <ShadowFit />
 
       <OrbitControls
         makeDefault

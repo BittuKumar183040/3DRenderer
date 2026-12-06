@@ -109,7 +109,11 @@ export default function ModelInstance({
     // parts (lamp markers, light targets) never cast or receive.
     object.traverse((node) => {
       if (!node.isMesh || node.userData?.studioHelper) return;
-      node.castShadow = true;
+      // A flat floor receives only (marked by createPrimitive): a
+      // zero-thickness, double-sided plane lands in the shadow map at exactly
+      // the depth the shading pass compares against, so it shadows itself and
+      // the whole floor reads as unlit.
+      node.castShadow = !node.userData?.studioNoCast;
       node.receiveShadow = true;
       // Alpha-blended surfaces (a glTF BLEND wallpaper, glass, decals) are
       // drawn after the opaque pass without writing depth by default. The

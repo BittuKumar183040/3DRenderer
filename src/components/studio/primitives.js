@@ -170,12 +170,18 @@ export function createPrimitive(key, params) {
 
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = item.label;
-  mesh.castShadow = true;
+  // A flat floor only receives: putting its zero-thickness surface into the
+  // shadow map makes it shadow itself at exactly the depth the shading pass
+  // compares against, which bands the floor with hard self-shadow edges.
+  // studioNoCast survives the shadow flags ModelInstance sets on every mesh.
+  const floor = item.key === "plane";
+  mesh.castShadow = !floor;
   mesh.receiveShadow = true;
   mesh.userData = {
     ...mesh.userData,
     studioPrimitive: { key: item.key, params: values },
     studioKind: "mesh",
+    ...(floor ? { studioNoCast: true } : {}),
   };
   return mesh;
 }
