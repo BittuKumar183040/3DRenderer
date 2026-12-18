@@ -118,7 +118,8 @@ async function buildGeometry(params) {
   // Italic is a shear of the whole shape: every face of the font list can slant
   // without shipping a second italic typeface.
   if (params.italic) {
-    geometry.applyMatrix4(new THREE.Matrix4().makeShear(0.22, 0, 0, 0, 0, 0));
+    // makeShear(xy, xz, yx, yz, zx, zy): yx slants X by Y, which is an italic lean.
+    geometry.applyMatrix4(new THREE.Matrix4().makeShear(0, 0, 0.22, 0, 0, 0));
   }
   settleGeometry(geometry);
   geometry.computeVertexNormals();
