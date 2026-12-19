@@ -156,6 +156,7 @@ export default function ModelSidebar({
   onText,
   onFiles,
   onPick,
+  onTemplate,
 }) {
   const [, refresh] = useState(0);
   const bump = () => refresh((value) => value + 1);
@@ -240,6 +241,7 @@ export default function ModelSidebar({
         onText={onText}
         onFiles={onFiles}
         onPick={onPick}
+        onTemplate={onTemplate}
       />
     </aside>
   );
@@ -260,4 +262,5 @@ ModelSidebar.propTypes = {
   onText: PropTypes.func.isRequired,
   onFiles: PropTypes.func.isRequired,
   onPick: PropTypes.func.isRequired,
+  onTemplate: PropTypes.func.isRequired,
 };

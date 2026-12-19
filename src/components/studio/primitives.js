@@ -13,6 +13,7 @@ export const PRIMITIVES = [
   { key: "capsule", label: "Capsule" },
   { key: "torus", label: "Torus" },
   { key: "knot", label: "Knot" },
+  { key: "star", label: "Star" },
   { key: "plane", label: "Plane" },
 ];
 
@@ -61,6 +62,11 @@ export const PRIMITIVE_FIELDS = {
     { key: "p", label: "P", value: 2, min: 1, max: 12, step: 1, integer: true },
     { key: "q", label: "Q", value: 3, min: 1, max: 12, step: 1, integer: true },
   ],
+  star: [
+    { key: "radius", label: "Radius", value: 0.7, min: 0.05, step: 0.05 },
+    { key: "depth", label: "Thickness", value: 0.12, min: 0.01, step: 0.01 },
+    { key: "points", label: "Points", value: 5, min: 3, max: 12, step: 1, integer: true },
+  ],
   plane: [
     { key: "width", label: "Width", value: 2.2, min: 0.05, step: 0.05 },
     { key: "height", label: "Height", value: 2.2, min: 0.05, step: 0.05 },
@@ -86,6 +92,23 @@ export function normalizeParams(key, params = {}) {
 }
 
 export const defaultPrimitiveParams = (key) => normalizeParams(key, {});
+
+/** Flat n-pointed star outline, one tip pointing straight up. */
+function starShape(points, radius) {
+  const shape = new THREE.Shape();
+  const count = Math.max(3, Math.round(points || 5));
+  const inner = radius * 0.45;
+  for (let index = 0; index < count * 2; index += 1) {
+    const angle = Math.PI / 2 + (index * Math.PI) / count;
+    const reach = index % 2 === 0 ? radius : inner;
+    const x = Math.cos(angle) * reach;
+    const y = Math.sin(angle) * reach;
+    if (index === 0) shape.moveTo(x, y);
+    else shape.lineTo(x, y);
+  }
+  shape.closePath();
+  return shape;
+}
 
 function geometryFor(key, p) {
   switch (key) {
@@ -113,6 +136,16 @@ function geometryFor(key, p) {
         p.p,
         p.q
       );
+    case "star": {
+      return new THREE.ExtrudeGeometry(starShape(p.points, p.radius), {
+        depth: p.depth,
+        bevelEnabled: true,
+        bevelThickness: Math.min(0.02, p.depth * 0.2),
+        bevelSize: Math.min(0.025, p.radius * 0.08),
+        bevelSegments: 2,
+        curveSegments: 1,
+      }).translate(0, 0, -p.depth / 2);
+    }
     case "plane": {
       const plane = new THREE.PlaneGeometry(
         p.width,

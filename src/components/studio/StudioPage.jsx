@@ -1012,6 +1012,16 @@ export default function StudioPage({ onExit }) {
         const preset = MATERIALS[node.material] || MATERIALS.plastic;
         mesh.material.roughness = preset.roughness;
         mesh.material.metalness = preset.metalness;
+        if (preset.transparent) {
+          // Glass stays see-through and keeps its depth so the grid and models
+          // behind it still sort correctly. It does not cast a solid shadow.
+          mesh.material.transparent = true;
+          mesh.material.opacity = preset.opacity;
+          mesh.material.depthWrite = true;
+          mesh.material.side = THREE.DoubleSide;
+          mesh.castShadow = false;
+          mesh.userData = { ...mesh.userData, studioNoCast: true };
+        }
         meshes.set(node.id, mesh);
       });
 
@@ -1418,6 +1428,9 @@ export default function StudioPage({ onExit }) {
         onText={insertText}
         onFiles={addFiles}
         onPick={openPicker}
+        onTemplate={(template) =>
+          sceneController.execute({ type: "build", plan: template.plan })
+        }
       />
 
       {selection.length === 1 && (

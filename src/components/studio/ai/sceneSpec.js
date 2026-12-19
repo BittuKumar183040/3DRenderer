@@ -26,6 +26,7 @@ export const MESH_KEYS = [
   "capsule",
   "torus",
   "knot",
+  "star",
   "plane",
 ];
 
@@ -48,6 +49,15 @@ export const MESH_ALIASES = {
   pyramid: "cone",
   pill: "capsule",
   rope: "knot",
+  asterisk: "star",
+};
+
+/** Allow glass surfaces in a plan. */
+export const GLASS_MATERIAL = {
+  roughness: 0.05,
+  metalness: 0.1,
+  transparent: true,
+  opacity: 0.72,
 };
 
 /** Per-mesh parameters, their default and the range they are clamped to. */
@@ -91,6 +101,11 @@ export const MESH_PARAMS = {
     p: { value: 2, min: 1, max: 12, integer: true },
     q: { value: 3, min: 1, max: 12, integer: true },
   },
+  star: {
+    radius: { value: 0.7, min: 0.05, max: 250 },
+    depth: { value: 0.12, min: 0.01, max: 50 },
+    points: { value: 5, min: 3, max: 12, integer: true },
+  },
   plane: {
     width: { value: 2.2, min: 0.05, max: 500 },
     height: { value: 2.2, min: 0.05, max: 500 },
@@ -103,7 +118,11 @@ export const MESH_PARAMS = {
 export const MATERIALS = {
   plastic: { roughness: 0.45, metalness: 0.05 },
   matte: { roughness: 0.9, metalness: 0.0 },
-  metal: { roughness: 0.28, metalness: 0.85 },
+  metal: { roughness: 0.3, metalness: 0.55 },
+  paint: { roughness: 0.18, metalness: 0.22 },
+  chrome: { roughness: 0.16, metalness: 0.45 },
+  rubber: { roughness: 0.92, metalness: 0.0 },
+  glass: GLASS_MATERIAL,
 };
 
 /** Used when a node has no usable colour, so scenes are not all one shade. */
@@ -140,6 +159,7 @@ const PARAM_SCHEMA = {
     tubularSegments: { type: "integer" },
     widthSegments: { type: "integer" },
     heightSegments: { type: "integer" },
+    points: { type: "integer" },
     p: { type: "integer" },
     q: { type: "integer" },
   },
@@ -197,7 +217,7 @@ export const SCENE_SPEC_SCHEMA = {
           },
           material: {
             type: "string",
-            enum: ["plastic", "matte", "metal"],
+            enum: ["plastic", "matte", "metal", "paint", "chrome", "rubber", "glass"],
           },
         },
         required: ["id", "mesh"],
@@ -232,9 +252,9 @@ Reply with JSON that matches the schema exactly. Rules:
   cube width/height/depth; sphere radius/widthSegments/heightSegments;
   cylinder radiusTop/radiusBottom/height/radialSegments; cone radius/height/radialSegments;
   capsule radius/length/capSegments/radialSegments; torus radius/tube/radialSegments/tubularSegments;
-  knot radius/tube/p/q; plane width/height/widthSegments/heightSegments.
+  knot radius/tube/p/q; star radius/depth/points; plane width/height/widthSegments/heightSegments.
 - Keep dimensions realistic for the request (a step is roughly 1.2 wide, 0.18 high, 0.35 deep).
-- Give each mesh a clear name, a hex colour, and a material of plastic, matte or metal.
+- Give each mesh a clear name, a hex colour, and a material of plastic, matte, metal, paint, chrome, rubber or glass (transparent windows and lenses).
 - Build at most ${MAX_NODES} meshes. Prefer fewer, better-proportioned parts.
 - Never return prose, comments or markdown outside the JSON object.`;
 

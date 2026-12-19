@@ -16,7 +16,7 @@ const bounds = (mesh) => {
 };
 
 describe("primitives: catalog", () => {
-  it("lists the eight basic meshes with labels", () => {
+  it("lists the nine basic meshes with labels", () => {
     expect(PRIMITIVES.map((item) => item.key)).toEqual([
       "cube",
       "sphere",
@@ -25,6 +25,7 @@ describe("primitives: catalog", () => {
       "capsule",
       "torus",
       "knot",
+      "star",
       "plane",
     ]);
     PRIMITIVES.forEach((item) => expect(item.label).toBeTruthy());
@@ -72,6 +73,7 @@ describe("primitives: normalizeParams", () => {
       tubularSegments: 48,
     });
     expect(normalizeParams("knot", {})).toEqual({ radius: 0.7, tube: 0.22, p: 2, q: 3 });
+    expect(normalizeParams("star", {})).toEqual({ radius: 0.7, depth: 0.12, points: 5 });
   });
 
   it("keeps valid user values", () => {
@@ -102,6 +104,11 @@ describe("primitives: normalizeParams", () => {
       heightSegments: 64,
     });
     expect(normalizeParams("knot", { p: 99, q: 99 })).toMatchObject({ p: 12, q: 12 });
+    expect(normalizeParams("star", { radius: 999, depth: 0, points: 99 })).toEqual({
+      radius: 999,
+      depth: 0.01,
+      points: 12,
+    });
   });
 
   it("rounds integer fields", () => {
@@ -211,6 +218,29 @@ describe("primitives: createPrimitive", () => {
     const mesh = createPrimitive("does-not-exist");
     expect(mesh.name).toBe("Cube");
     expect(mesh.userData.studioPrimitive.key).toBe("cube");
+  });
+
+  it("builds a five-point star as an extruded mesh", () => {
+    const star = createPrimitive("star", { radius: 1, depth: 0.2, points: 5 });
+    expect(star.name).toBe("Star");
+    expect(star.geometry.type).toBe("ExtrudeGeometry");
+    expect(star.castShadow).toBe(true);
+    const box = bounds(star);
+    expect(box.min.y).toBeCloseTo(0, 5);
+    expect((box.min.x + box.max.x) / 2).toBeCloseTo(0, 5);
+    expect((box.min.z + box.max.z) / 2).toBeCloseTo(0, 5);
+    // A five-point star is wider than it is tall once the top tip is upright.
+    expect(box.max.x - box.min.x).toBeGreaterThan(box.max.y - box.min.y);
+    expect(box.max.y).toBeGreaterThan(1.8);
+    expect(box.max.z - box.min.z).toBeGreaterThanOrEqual(0.2);
+  });
+
+  it("uses the requested number of star points", () => {
+    const five = createPrimitive("star", { radius: 1, points: 5 });
+    const seven = createPrimitive("star", { radius: 1, points: 7 });
+    expect(seven.geometry.attributes.position.count).toBeGreaterThan(
+      five.geometry.attributes.position.count
+    );
   });
 });
 

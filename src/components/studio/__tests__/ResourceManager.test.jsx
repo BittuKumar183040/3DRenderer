@@ -5,6 +5,7 @@ import STUDIO_LIBRARY from "../library";
 import { PRIMITIVES } from "../primitives";
 import { LIGHTS } from "../lights";
 import { CURVES } from "../curves";
+import STUDIO_TEMPLATES from "../templates";
 
 function setup(overrides = {}) {
   const handlers = {
@@ -15,6 +16,7 @@ function setup(overrides = {}) {
     onText: vi.fn(),
     onFiles: vi.fn(),
     onPick: vi.fn(),
+    onTemplate: vi.fn(),
   };
   const props = { models: [{ name: "Cube" }, { name: "Sphere" }], ...handlers, ...overrides };
   render(<ResourceManager {...props} />);
@@ -64,6 +66,29 @@ describe("ResourceManager", () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("Studio frame")).not.toBeInTheDocument();
+  });
+
+  it("expands templates and builds the rescue helicopter plan", () => {
+    const handlers = setup();
+    const toggle = screen.getByRole("button", { name: /Start from a template/i });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "Rescue helicopter" })).not.toBeInTheDocument();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const button = screen.getByRole("button", { name: "Rescue helicopter" });
+    expect(button).toHaveAttribute("title", STUDIO_TEMPLATES[0].description);
+    fireEvent.click(button);
+    expect(handlers.onTemplate).toHaveBeenCalledTimes(1);
+    expect(handlers.onTemplate).toHaveBeenCalledWith(STUDIO_TEMPLATES[0]);
+  });
+
+  it("collapses the template list again", () => {
+    setup();
+    const toggle = screen.getByRole("button", { name: /Start from a template/i });
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "Rescue helicopter" })).not.toBeInTheDocument();
   });
 
   it("passes dropped files to onFiles", () => {

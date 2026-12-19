@@ -20,7 +20,7 @@ import {
 const spec = (nodes, extra = {}) => ({ name: "Test object", summary: "A test", nodes, ...extra });
 
 describe("sceneSpec: constants", () => {
-  it("lists the eight mesh keys", () => {
+  it("lists the nine mesh keys", () => {
     expect(MESH_KEYS).toEqual([
       "cube",
       "sphere",
@@ -29,6 +29,7 @@ describe("sceneSpec: constants", () => {
       "capsule",
       "torus",
       "knot",
+      "star",
       "plane",
     ]);
   });
@@ -51,8 +52,19 @@ describe("sceneSpec: constants", () => {
     });
   });
 
-  it("defines the three materials and six default colours", () => {
-    expect(Object.keys(MATERIALS)).toEqual(["plastic", "matte", "metal"]);
+  it("defines the seven materials and six default colours", () => {
+    expect(Object.keys(MATERIALS)).toEqual([
+      "plastic",
+      "matte",
+      "metal",
+      "paint",
+      "chrome",
+      "rubber",
+      "glass",
+    ]);
+    expect(MATERIALS.glass.transparent).toBe(true);
+    expect(MATERIALS.glass.opacity).toBeGreaterThan(0);
+    expect(MATERIALS.glass.opacity).toBeLessThan(1);
     expect(DEFAULT_COLORS).toHaveLength(6);
     DEFAULT_COLORS.forEach((color) => expect(color).toMatch(/^#[0-9a-f]{6}$/));
   });
@@ -62,6 +74,8 @@ describe("sceneSpec: constants", () => {
     expect(SCENE_SPEC_SCHEMA.required).toEqual(["name", "nodes"]);
     expect(SCENE_SPEC_SCHEMA.properties.nodes.items.properties.mesh.enum).toEqual(MESH_KEYS);
     expect(SCENE_SYSTEM_PROMPT).toContain("cube");
+    expect(SCENE_SYSTEM_PROMPT).toContain("star radius/depth/points");
+    expect(SCENE_SYSTEM_PROMPT).toContain("glass");
     expect(SCENE_SYSTEM_PROMPT).toContain(String(MAX_NODES));
     expect(MAX_NODES).toBe(200);
     expect(MAX_DEPTH).toBe(6);
@@ -299,8 +313,35 @@ describe("sceneSpec: planFromSpec", () => {
   });
 
   it("falls back to plastic for an unknown material", () => {
-    const plan = planFromSpec(spec([{ id: "a", mesh: "cube", material: "glass" }]));
+    const plan = planFromSpec(spec([{ id: "a", mesh: "cube", material: "wood" }]));
     expect(plan.nodes[0].material).toBe("plastic");
+  });
+
+  it("accepts glass, paint, chrome and rubber materials", () => {
+    const plan = planFromSpec(
+      spec([
+        { id: "window", mesh: "cube", material: "glass" },
+        { id: "shell", mesh: "sphere", material: "paint" },
+        { id: "hub", mesh: "cylinder", material: "chrome" },
+        { id: "tyre", mesh: "torus", material: "rubber" },
+      ])
+    );
+    expect(plan.nodes.map((node) => node.material)).toEqual([
+      "glass",
+      "paint",
+      "chrome",
+      "rubber",
+    ]);
+  });
+
+  it("parses star params and clamps its point count", () => {
+    const plan = planFromSpec(
+      spec([
+        { id: "logo", mesh: "star", params: { radius: 0.8, depth: 0.1, points: 99 } },
+      ])
+    );
+    expect(plan.nodes[0].mesh).toBe("star");
+    expect(plan.nodes[0].params).toEqual({ radius: 0.8, depth: 0.1, points: 12 });
   });
 
   it("rejects an empty node list", () => {

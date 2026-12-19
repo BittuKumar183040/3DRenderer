@@ -9,6 +9,7 @@ import {
   CircleDot,
   Cylinder,
   Flashlight,
+  Helicopter,
   Library,
   Lightbulb,
   Orbit,
@@ -24,6 +25,7 @@ import {
 } from "lucide-react";
 import { LuUpload } from "react-icons/lu";
 import STUDIO_LIBRARY from "./library";
+import STUDIO_TEMPLATES from "./templates";
 import { PRIMITIVES } from "./primitives";
 import { LIGHTS } from "./lights";
 import { CURVES } from "./curves";
@@ -77,10 +79,12 @@ export default function ResourceManager({
   onText,
   onFiles,
   onPick,
+  onTemplate,
 }) {
   const [dragging, setDragging] = useState(false);
   const [tab, setTab] = useState("models");
   const [libraryOpen, setLibraryOpen] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
   const [text, setText] = useState("Text");
   const depth = useRef(0);
 
@@ -187,6 +191,36 @@ export default function ResourceManager({
                 ))}
               </div>
             )}
+
+            <button
+              type="button"
+              className="resource-library-toggle"
+              aria-expanded={templateOpen}
+              onClick={() => setTemplateOpen((value) => !value)}
+            >
+              <Helicopter size={15} />
+              <span>
+                <b>Start from a template</b>
+                <small>Built from editable primitive meshes</small>
+              </span>
+              <ChevronDown className="resource-library-caret" size={13} />
+            </button>
+
+            {templateOpen && (
+              <div className="resource-grid">
+                {STUDIO_TEMPLATES.map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    title={item.description}
+                    onClick={() => onTemplate?.(item)}
+                  >
+                    <Helicopter size={14} />
+                    <span>{item.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </>
         )}
 
@@ -258,4 +292,5 @@ ResourceManager.propTypes = {
   onText: PropTypes.func.isRequired,
   onFiles: PropTypes.func.isRequired,
   onPick: PropTypes.func.isRequired,
+  onTemplate: PropTypes.func,
 };

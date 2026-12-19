@@ -39,6 +39,15 @@ function FrameAll({ models, readyKey, fitKey }) {
       // Lamps, text and curves are not model-sized, so adding one should not
       // reframe the camera around the model footprint.
       if (!model.object || model.light || model.text || model.curve) return;
+      // Built groups (templates, AI plans, booleans) have real geometry right
+      // away and may be much larger than one normalized model, so frame their
+      // real bounds. Files fall back to the normalized model footprint until
+      // their geometry has loaded.
+      const bounds = new THREE.Box3().setFromObject(model.object);
+      if (!bounds.isEmpty()) {
+        box.union(bounds);
+        return;
+      }
       const { x, y, z } = model.object.position;
       box.expandByPoint(new THREE.Vector3(x - HALF_MODEL, y, z - HALF_MODEL));
       box.expandByPoint(
