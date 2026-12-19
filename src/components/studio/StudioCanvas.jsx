@@ -19,6 +19,7 @@ import TransformGizmo from "./TransformGizmo";
 import { MODEL_TARGET_SIZE } from "./loadModel";
 import { advanceSpin, collectSpinNodes } from "./spinAnimation";
 import { advanceSwing, collectSwingNodes } from "./swingAnimation";
+import { advancePulses, collectPulseNodes } from "./pulseAnimation";
 import { advanceMoves, collectMoveNodes } from "./motionAnimation";
 
 const HALF_MODEL = MODEL_TARGET_SIZE / 2;
@@ -168,6 +169,35 @@ MoveTicker.propTypes = {
 };
 
 MoveTicker.defaultProps = {
+  playing: false,
+};
+
+/** Grows and shrinks every pulse object while playback is on. */
+function PulseTicker({ objects, playing }) {
+  const nodes = useMemo(() => collectPulseNodes(objects), [objects]);
+  const elapsed = useRef(0);
+  const wasPlaying = useRef(false);
+
+  useEffect(() => {
+    // Each Play starts every pulse at its built pose again.
+    if (playing && !wasPlaying.current) elapsed.current = 0;
+    wasPlaying.current = playing;
+  }, [playing]);
+
+  useFrame((_, delta) => {
+    if (!playing || !nodes.length) return;
+    elapsed.current = advancePulses(nodes, elapsed.current, delta);
+  });
+
+  return null;
+}
+
+PulseTicker.propTypes = {
+  objects: PropTypes.array.isRequired,
+  playing: PropTypes.bool,
+};
+
+PulseTicker.defaultProps = {
   playing: false,
 };
 
@@ -669,6 +699,7 @@ export default function StudioCanvas({
       <AnimationTicker mixers={mixers} />
       <SpinTicker objects={objects} playing={motionPlaying} />
       <SwingTicker objects={objects} playing={motionPlaying} />
+      <PulseTicker objects={objects} playing={motionPlaying} />
       <MoveTicker objects={objects} playing={motionPlaying} />
 
       {editable && (

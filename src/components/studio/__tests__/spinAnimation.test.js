@@ -5,8 +5,14 @@ import {
   advanceSpin,
   addSpinGroups,
   collectSpinNodes,
+  createSpin,
+  getSpin,
   hasSpinMotion,
+  MAX_SPIN_SPEED,
   MAX_SPIN_STEP,
+  normalizeSpin,
+  removeSpin,
+  setSpin,
 } from "../spinAnimation";
 
 function makeMesh(name, position = [0, 0, 0]) {
@@ -197,5 +203,48 @@ describe("spinAnimation: scene helpers", () => {
     expect(hasSpinMotion([scene.group])).toBe(true);
     expect(hasSpinMotion([])).toBe(false);
     expect(hasSpinMotion(null)).toBe(false);
+  });
+});
+
+describe("spinAnimation: inspector editing", () => {
+  it("normalizes spin records and clamps extreme speeds", () => {
+    expect(normalizeSpin(null)).toBeNull();
+    expect(normalizeSpin({ axis: "diagonal", speed: "fast" })).toEqual({
+      axis: "y",
+      speed: 1,
+    });
+    expect(normalizeSpin({ axis: "z", speed: 999 })).toEqual({
+      axis: "z",
+      speed: MAX_SPIN_SPEED,
+    });
+    expect(normalizeSpin({ axis: "x", speed: -4, base: 0.5 })).toEqual({
+      axis: "x",
+      speed: -4,
+      base: 0.5,
+    });
+  });
+
+  it("adds a spin to an object, changes its axis and removes it back to base", () => {
+    const mesh = makeMesh("Rotor");
+    mesh.rotation.y = 0.3;
+    expect(getSpin(mesh)).toBeNull();
+    expect(removeSpin(mesh)).toBe(false);
+
+    const created = createSpin(mesh);
+    expect(created).toEqual({ axis: "y", speed: 1, base: 0.3 });
+    advanceSpin([mesh], 0.05);
+    expect(mesh.rotation.y).toBeCloseTo(0.3 + 0.05, 6);
+
+    const changed = setSpin(mesh, { ...getSpin(mesh), axis: "x", speed: 2 });
+    expect(changed).toEqual({ axis: "x", speed: 2 });
+    expect(mesh.rotation.y).toBeCloseTo(0.3, 6);
+    advanceSpin([mesh], 0.05);
+    expect(mesh.rotation.x).toBeCloseTo(0.1, 6);
+
+    expect(removeSpin(mesh)).toBe(true);
+    expect(mesh.userData.studioSpin).toBeUndefined();
+    expect(mesh.rotation.x).toBe(0);
+    expect(mesh.rotation.y).toBeCloseTo(0.3, 6);
+    expect(setSpin(mesh, null)).toBeNull();
   });
 });

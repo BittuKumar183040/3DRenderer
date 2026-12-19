@@ -5,9 +5,15 @@ import {
   MAX_SWING_STEP,
   addSwingGroups,
   advanceSwing,
+  applySwingAt,
   collectSwingNodes,
+  createSwing,
+  getSwing,
   hasSwingMotion,
   isSwingAnimation,
+  normalizeSwing,
+  removeSwing,
+  setSwing,
 } from "../swingAnimation";
 
 function makeMesh(name, position = [0, 0, 0]) {
@@ -253,5 +259,58 @@ describe("swingAnimation: scene helpers", () => {
       { id: "spin", parts: ["seat"], pivot: [0, 0, 0], axis: "y", speed: 2 },
     ]);
     expect(hasSwingMotion([group])).toBe(false);
+  });
+});
+
+describe("swingAnimation: inspector editing", () => {
+  it("normalizes swing records safely", () => {
+    expect(normalizeSwing(null)).toBeNull();
+    expect(normalizeSwing({ axis: "diagonal", angle: 9, period: 0, phase: 99 })).toEqual({
+      axis: "x",
+      angle: Math.PI / 2,
+      period: 0.2,
+      phase: Math.PI * 2,
+    });
+    expect(normalizeSwing({ axis: "z", angle: -0.2, period: 2, phase: 1, base: 0.4 })).toEqual({
+      axis: "z",
+      angle: 0.2,
+      period: 2,
+      phase: 1,
+      base: 0.4,
+    });
+  });
+
+  it("adds a swing to an object, previews its phase and removes it back to base", () => {
+    const mesh = makeMesh("Seat");
+    mesh.rotation.x = 0.25;
+    expect(getSwing(mesh)).toBeNull();
+    expect(removeSwing(mesh)).toBe(false);
+
+    const created = createSwing(mesh);
+    expect(created).toEqual({
+      axis: "x",
+      angle: 0.5,
+      period: 2.4,
+      phase: 0,
+      base: 0.25,
+    });
+    applySwingAt(mesh, 0);
+    expect(mesh.rotation.x).toBeCloseTo(0.25, 6);
+
+    const edited = setSwing(mesh, { ...getSwing(mesh), angle: 0.4, phase: Math.PI / 2 });
+    applySwingAt(mesh, 0);
+    expect(edited.angle).toBe(0.4);
+    expect(mesh.rotation.x).toBeCloseTo(0.65, 6);
+    expect(applySwingAt(makeMesh("Plain"), 0)).toBeNull();
+
+    const turned = setSwing(mesh, { ...getSwing(mesh), axis: "z" });
+    expect(turned.axis).toBe("z");
+    expect(turned.base).toBeUndefined();
+    expect(mesh.rotation.x).toBeCloseTo(0.25, 6);
+
+    expect(removeSwing(mesh)).toBe(true);
+    expect(mesh.userData.studioSwing).toBeUndefined();
+    expect(mesh.rotation.z).toBe(0);
+    expect(setSwing(mesh, null)).toBeNull();
   });
 });

@@ -30,6 +30,7 @@ import { CURVES, normalizeCurveParams } from "./curves";
 import { cloneSceneObject, cloneSceneObjects, groupCopies } from "./clipboard";
 import { addSpinGroups, hasSpinMotion } from "./spinAnimation";
 import { addSwingGroups, hasSwingMotion } from "./swingAnimation";
+import { hasPulseMotion } from "./pulseAnimation";
 import { hasMoveMotion } from "./motionAnimation";
 import { SceneCommandContext, createSceneController } from "./sceneCommands";
 import {
@@ -144,8 +145,10 @@ export default function StudioPage({ onExit }) {
   );
   const spinAvailable = useMemo(() => hasSpinMotion(sceneObjects), [sceneObjects]);
   const swingAvailable = useMemo(() => hasSwingMotion(sceneObjects), [sceneObjects]);
+  const pulseAvailable = useMemo(() => hasPulseMotion(sceneObjects), [sceneObjects]);
   const moveAvailable = useMemo(() => hasMoveMotion(sceneObjects), [sceneObjects]);
-  const motionAvailable = spinAvailable || swingAvailable || moveAvailable;
+  const motionAvailable =
+    spinAvailable || swingAvailable || pulseAvailable || moveAvailable;
 
   useEffect(() => {
     if (!motionAvailable) {
@@ -1612,7 +1615,7 @@ export default function StudioPage({ onExit }) {
         <SpinControl
           playing={motionPlaying}
           onToggle={toggleMotion}
-          hasMove={moveAvailable || swingAvailable}
+          hasMove={moveAvailable || swingAvailable || pulseAvailable}
         />
       )}
 

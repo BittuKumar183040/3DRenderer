@@ -14,7 +14,69 @@ export const SPIN_AXES = ["x", "y", "z"];
 /** Stop a long frame (tab switch, breakpoint) from jumping the rotor. */
 export const MAX_SPIN_STEP = 0.05;
 
+export const DEFAULT_SPIN_SPEED = 1;
+export const MAX_SPIN_SPEED = 30;
+
 const axisOf = (spin) => (SPIN_AXES.includes(spin?.axis) ? spin.axis : "y");
+const finiteOr = (value, fallback) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : fallback;
+};
+const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+
+/** Returns a safe `{ axis, speed }` copy, or null when there is no spin. */
+export function normalizeSpin(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const axis = axisOf(raw);
+  const speed = clamp(
+    finiteOr(raw.speed, DEFAULT_SPIN_SPEED),
+    -MAX_SPIN_SPEED,
+    MAX_SPIN_SPEED
+  );
+  const spin = { axis, speed };
+  const base = Number(raw.base);
+  if (Number.isFinite(base) && base !== 0) spin.base = base;
+  return spin;
+}
+
+export function getSpin(object) {
+  return normalizeSpin(object?.userData?.studioSpin);
+}
+
+/** Stores the spin record. Changing axis parks the old axis at its base. */
+export function setSpin(object, spin) {
+  const normalized = normalizeSpin(spin);
+  if (!object || !normalized) return null;
+  const previous = getSpin(object);
+  if (previous && previous.axis !== normalized.axis) {
+    object.rotation[previous.axis] = previous.base ?? 0;
+    delete normalized.base;
+    const base = object.rotation[normalized.axis];
+    if (Number.isFinite(base) && base !== 0) normalized.base = base;
+  }
+  object.userData = { ...object.userData, studioSpin: normalized };
+  return normalized;
+}
+
+export function createSpin(object, options = {}) {
+  if (!object) return null;
+  const axis = SPIN_AXES.includes(options.axis) ? options.axis : "y";
+  return setSpin(object, {
+    axis,
+    speed: options.speed ?? DEFAULT_SPIN_SPEED,
+    base: object.rotation[axis],
+  });
+}
+
+export function removeSpin(object) {
+  const spin = getSpin(object);
+  if (!spin || !object?.userData || !("studioSpin" in object.userData)) return false;
+  const next = { ...object.userData };
+  delete next.studioSpin;
+  object.userData = next;
+  object.rotation[spin.axis] = spin.base ?? 0;
+  return true;
+}
 
 /**
  * Wraps each animation's parts in a pivot group under `group`.
@@ -51,7 +113,11 @@ export function addSpinGroups(group, meshes, animations = []) {
     });
 
     const axis = axisOf(animation);
-    const speed = Number.isFinite(Number(animation.speed)) ? Number(animation.speed) : 1;
+    const speed = clamp(
+      finiteOr(animation.speed, DEFAULT_SPIN_SPEED),
+      -MAX_SPIN_SPEED,
+      MAX_SPIN_SPEED
+    );
     pivot.userData = {
       ...pivot.userData,
       studioKind: "group",

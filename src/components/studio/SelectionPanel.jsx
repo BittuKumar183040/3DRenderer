@@ -27,6 +27,7 @@ import {
   Type,
   X,
 } from "lucide-react";
+import AnimationList from "./AnimationList";
 import ExportMenu from "./ExportMenu";
 import ParamFields from "./ParamFields";
 import LightSection from "./LightSection";
@@ -358,6 +359,13 @@ export default function SelectionPanel({
     update();
     onMotionChange?.();
     onNotice?.("Removed the motion");
+  };
+
+  // Spin, swing and pulse edits live on the object or on a pivot group, so the
+  // inspector refreshes the panel and pauses playback to preview the new pose.
+  const handleAnimationChange = () => {
+    update();
+    onMotionChange?.();
   };
 
   const commitExtrude = () => {
@@ -966,6 +974,12 @@ export default function SelectionPanel({
               </button>
             )}
           </div>
+
+          <AnimationList
+            object={object}
+            onChange={handleAnimationChange}
+            onNotice={onNotice}
+          />
 
           {!move && (
             <>

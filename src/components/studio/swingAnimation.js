@@ -27,6 +27,90 @@ const finiteOr = (value, fallback) => {
 };
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
+/** Returns a safe swing record, or null when there is no swing. */
+export function normalizeSwing(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const swing = {
+    axis: axisOf(raw),
+    angle: clamp(Math.abs(finiteOr(raw.angle, DEFAULT_SWING_ANGLE)), 0, MAX_SWING_ANGLE),
+    period: clamp(
+      finiteOr(raw.period, DEFAULT_SWING_PERIOD),
+      MIN_SWING_PERIOD,
+      MAX_SWING_PERIOD
+    ),
+    phase: clamp(finiteOr(raw.phase, 0), -Math.PI * 2, Math.PI * 2),
+  };
+  const base = Number(raw.base);
+  if (Number.isFinite(base) && base !== 0) swing.base = base;
+  return swing;
+}
+
+export function getSwing(object) {
+  return normalizeSwing(object?.userData?.studioSwing);
+}
+
+/** Stores the swing record. Changing axis parks the old axis at its base. */
+export function setSwing(object, swing) {
+  const normalized = normalizeSwing(swing);
+  if (!object || !normalized) return null;
+  const previous = getSwing(object);
+  if (previous && previous.axis !== normalized.axis) {
+    object.rotation[previous.axis] = previous.base ?? 0;
+    delete normalized.base;
+    const base = object.rotation[normalized.axis];
+    if (Number.isFinite(base) && base !== 0) normalized.base = base;
+  }
+  object.userData = { ...object.userData, studioSwing: normalized };
+  return normalized;
+}
+
+export function createSwing(object, options = {}) {
+  if (!object) return null;
+  const axis = SWING_AXES.includes(options.axis) ? options.axis : "x";
+  return setSwing(object, {
+    axis,
+    angle: options.angle ?? DEFAULT_SWING_ANGLE,
+    period: options.period ?? DEFAULT_SWING_PERIOD,
+    phase: options.phase ?? 0,
+    base: object.rotation[axis],
+  });
+}
+
+function poseSwing(object, swing, seconds) {
+  const phase = finiteOr(swing.phase, 0);
+  const period = clamp(
+    finiteOr(swing.period, DEFAULT_SWING_PERIOD),
+    MIN_SWING_PERIOD,
+    MAX_SWING_PERIOD
+  );
+  const angle = clamp(
+    Math.abs(finiteOr(swing.angle, DEFAULT_SWING_ANGLE)),
+    0,
+    MAX_SWING_ANGLE
+  );
+  const base = finiteOr(swing.base, 0);
+  object.rotation[swing.axis] = base + Math.sin(phase + (2 * Math.PI * seconds) / period) * angle;
+}
+
+/** Writes the swing pose at `seconds` onto the object. */
+export function applySwingAt(object, seconds = 0) {
+  const swing = getSwing(object);
+  if (!object || !swing) return null;
+  const time = Number.isFinite(Number(seconds)) ? Number(seconds) : 0;
+  poseSwing(object, swing, time);
+  return swing;
+}
+
+export function removeSwing(object) {
+  const swing = getSwing(object);
+  if (!swing || !object?.userData || !("studioSwing" in object.userData)) return false;
+  const next = { ...object.userData };
+  delete next.studioSwing;
+  object.userData = next;
+  object.rotation[swing.axis] = swing.base ?? 0;
+  return true;
+}
+
 /** True when a plan animation entry should be built as a swing pivot. */
 export function isSwingAnimation(animation) {
   return animation?.type === "swing";
@@ -78,13 +162,16 @@ export function addSwingGroups(group, meshes, animations = []) {
       MAX_SWING_PERIOD
     );
     const phase = finiteOr(animation.phase, 0);
+    const base = finiteOr(animation.base, 0);
     // Show the starting pose right away, so the scene is already posed before
     // the user presses Play and playback does not jump on its first frame.
-    pivot.rotation[axis] = Math.sin(phase) * angle;
+    pivot.rotation[axis] = base + Math.sin(phase) * angle;
+    const record = { axis, angle, period, phase };
+    if (base !== 0) record.base = base;
     pivot.userData = {
       ...pivot.userData,
       studioKind: "group",
-      studioSwing: { axis, angle, period, phase },
+      studioSwing: record,
     };
     motions.push({
       id: animation.id || pivot.name,
@@ -135,21 +222,9 @@ export function advanceSwing(nodes = [], elapsed = 0, delta = 0) {
   const base = Number.isFinite(Number(elapsed)) ? Number(elapsed) : 0;
   const next = base + step;
   nodes.forEach((node) => {
-    const swing = node?.userData?.studioSwing;
+    const swing = getSwing(node);
     if (!swing) return;
-    const axis = axisOf(swing);
-    const angle = clamp(
-      Math.abs(finiteOr(swing.angle, DEFAULT_SWING_ANGLE)),
-      0,
-      MAX_SWING_ANGLE
-    );
-    const period = clamp(
-      finiteOr(swing.period, DEFAULT_SWING_PERIOD),
-      MIN_SWING_PERIOD,
-      MAX_SWING_PERIOD
-    );
-    const phase = finiteOr(swing.phase, 0);
-    node.rotation[axis] = Math.sin(phase + (2 * Math.PI * next) / period) * angle;
+    poseSwing(node, swing, next);
   });
   return next;
 }

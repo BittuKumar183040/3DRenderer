@@ -880,6 +880,68 @@
   margin-top: 7px;
 }
 
+/* Spin, swing and pulse cards in the inspector. */
+.anim-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.anim-card {
+  padding: 8px;
+  border: 1px solid #eeeef5;
+  border-radius: 8px;
+  background: #fafaff;
+}
+
+.anim-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+
+.anim-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: #454857;
+  font-size: 10px;
+}
+
+.anim-card-title b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.anim-card-kind {
+  flex: none;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #f0eefb;
+  color: #6658cc;
+  font-size: 8.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.anim-card .inspector-select {
+  margin-top: 4px;
+}
+
+.anim-slider {
+  grid-template-columns: 54px minmax(0, 1fr) 52px;
+}
+
+.anim-add-row {
+  margin-top: 6px;
+}
+
 /* Object motion: A → B → A loop controls. */
 .motion-remove {
   display: grid;
@@ -1642,6 +1704,17 @@
   color: #3c3f4d;
   font: inherit;
   font-size: 10.5px;
+}
+
+/* Origin picker inside the viewport context menu. */
+.scm .origin-control {
+  margin: 4px 4px 2px;
+  padding: 0 4px;
+  font-size: 11px;
+}
+
+.scm .origin-control select {
+  max-width: 62%;
 }
 
 .inspector-text {

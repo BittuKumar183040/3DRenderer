@@ -131,6 +131,23 @@ describe("clipboard: cloneSceneObject", () => {
     expect(pivot.userData.studioSwing.angle).toBe(0.42);
     expect(copy.userData.studioMotions).not.toBe(group.userData.studioMotions);
   });
+
+  it("deep-copies pulse data so a copy pulses on its own", () => {
+    const source = createPrimitive("cube");
+    source.userData.studioPulse = {
+      amount: 0.2,
+      period: 1.6,
+      phase: 0,
+      base: [1, 1, 1],
+    };
+
+    const copy = cloneSceneObject(source);
+    expect(copy.userData.studioPulse).toEqual(source.userData.studioPulse);
+    expect(copy.userData.studioPulse).not.toBe(source.userData.studioPulse);
+    expect(copy.userData.studioPulse.base).not.toBe(source.userData.studioPulse.base);
+    copy.userData.studioPulse.amount = 0.8;
+    expect(source.userData.studioPulse.amount).toBe(0.2);
+  });
 });
 
 describe("clipboard: cloneSceneObjects", () => {
