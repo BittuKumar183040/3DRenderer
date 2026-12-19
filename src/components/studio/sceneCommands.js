@@ -29,7 +29,7 @@ import { createContext, useContext } from "react";
  *   { type: "view", grid?, helpers?, wireframe?, autoRotate?, isolate?,
  *     cursor?, camera?: "iso" | "front" | "top" | "right", reset?: true }
  *   { type: "build", plan }   // validated plan from ai/sceneSpec.js
- *   { type: "animate", playing?: boolean }   // play or pause template spin
+ *   { type: "animate", playing?: boolean }   // play or pause scene motion
  *   { type: "describe" }
  *
  * `execute` returns { ok, message, data? } so a chat agent can report back.

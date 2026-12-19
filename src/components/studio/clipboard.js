@@ -16,6 +16,7 @@ const CLONED_USER_DATA = [
   "studioText",
   "studioSpin",
   "studioMotions",
+  "studioMove",
 ];
 
 function cloneUserData(source = {}) {

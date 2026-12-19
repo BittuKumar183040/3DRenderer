@@ -18,6 +18,7 @@ import CurveHandles from "./CurveHandles";
 import TransformGizmo from "./TransformGizmo";
 import { MODEL_TARGET_SIZE } from "./loadModel";
 import { advanceSpin, collectSpinNodes } from "./spinAnimation";
+import { advanceMoves, collectMoveNodes } from "./motionAnimation";
 
 const HALF_MODEL = MODEL_TARGET_SIZE / 2;
 
@@ -108,6 +109,35 @@ SpinTicker.propTypes = {
 };
 
 SpinTicker.defaultProps = {
+  playing: false,
+};
+
+/** Moves objects with an A → B → A loop while playback is on. */
+function MoveTicker({ objects, playing }) {
+  const nodes = useMemo(() => collectMoveNodes(objects), [objects]);
+  const elapsed = useRef(0);
+  const wasPlaying = useRef(false);
+
+  useEffect(() => {
+    // Each Play starts every loop at A again.
+    if (playing && !wasPlaying.current) elapsed.current = 0;
+    wasPlaying.current = playing;
+  }, [playing]);
+
+  useFrame((_, delta) => {
+    if (!playing || !nodes.length) return;
+    elapsed.current = advanceMoves(nodes, elapsed.current, delta);
+  });
+
+  return null;
+}
+
+MoveTicker.propTypes = {
+  objects: PropTypes.array.isRequired,
+  playing: PropTypes.bool,
+};
+
+MoveTicker.defaultProps = {
   playing: false,
 };
 
@@ -519,7 +549,7 @@ export default function StudioCanvas({
   selected,
   selection,
   transformMode,
-  spinPlaying = false,
+  motionPlaying = false,
   scenePanelOpen,
   cursorApi,
   focusApi,
@@ -607,7 +637,8 @@ export default function StudioCanvas({
         <SceneHelpers models={models} selected={selected} onSelect={onSelect} />
       )}
       <AnimationTicker mixers={mixers} />
-      <SpinTicker objects={objects} playing={spinPlaying} />
+      <SpinTicker objects={objects} playing={motionPlaying} />
+      <MoveTicker objects={objects} playing={motionPlaying} />
 
       {editable && (
         <>
@@ -666,7 +697,7 @@ StudioCanvas.propTypes = {
   selected: PropTypes.object,
   selection: PropTypes.arrayOf(PropTypes.object),
   transformMode: PropTypes.oneOf(["select", "translate", "rotate", "scale"]).isRequired,
-  spinPlaying: PropTypes.bool,
+  motionPlaying: PropTypes.bool,
   scenePanelOpen: PropTypes.bool,
   cursorApi: PropTypes.shape({ current: PropTypes.any }),
   focusApi: PropTypes.shape({ current: PropTypes.any }),

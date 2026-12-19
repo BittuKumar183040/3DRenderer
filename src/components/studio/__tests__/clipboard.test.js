@@ -85,6 +85,17 @@ describe("clipboard: cloneSceneObject", () => {
     expect(copy.userData.studioAnimations).toBeUndefined();
   });
 
+  it("deep-copies move loops so a copy moves on its own", () => {
+    const source = createPrimitive("cube");
+    source.userData.studioMove = { from: [1, 0, 2], to: [3, 0, 2], duration: 2 };
+
+    const copy = cloneSceneObject(source);
+    expect(copy.userData.studioMove).toEqual(source.userData.studioMove);
+    expect(copy.userData.studioMove).not.toBe(source.userData.studioMove);
+    copy.userData.studioMove.to[0] = 99;
+    expect(source.userData.studioMove.to[0]).toBe(3);
+  });
+
   it("deep-copies spin motion data so a copy spins on its own", () => {
     const group = new THREE.Group();
     const pivot = new THREE.Group();

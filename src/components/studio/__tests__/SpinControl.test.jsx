@@ -41,4 +41,17 @@ describe("SpinControl", () => {
       "false"
     );
   });
+
+  it("uses motion labels when the scene has a user move loop", () => {
+    const { rerender } = render(<SpinControl playing={false} onToggle={vi.fn()} hasMove />);
+    expect(screen.getByRole("group", { name: "Motion playback" })).toBeInTheDocument();
+    const play = screen.getByRole("button", { name: "Play motion" });
+    expect(play).toHaveAttribute("title", "Play the scene motion");
+    expect(play).toHaveAttribute("aria-pressed", "false");
+
+    rerender(<SpinControl playing onToggle={vi.fn()} hasMove />);
+    const pause = screen.getByRole("button", { name: "Pause motion" });
+    expect(pause).toHaveAttribute("title", "Pause the scene motion");
+    expect(pause).toHaveAttribute("aria-pressed", "true");
+  });
 });

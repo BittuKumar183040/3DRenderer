@@ -17,7 +17,9 @@ import {
   ImagePlus,
   Layers3,
   Minus,
+  Pause,
   Pencil,
+  Play,
   Plus,
   Scissors,
   Sparkles,
@@ -29,6 +31,15 @@ import ExportMenu from "./ExportMenu";
 import ParamFields from "./ParamFields";
 import LightSection from "./LightSection";
 import AnimationPanel from "../renderer/Studio/shell/AnimationPanel";
+import {
+  MAX_MOVE_DURATION,
+  MIN_MOVE_DURATION,
+  applyMoveAt,
+  createMoveFromObject,
+  getMove,
+  removeMove,
+  setMove,
+} from "./motionAnimation";
 import { downloadBlob, slug } from "./exportScene";
 import { PRIMITIVE_FIELDS, reshapePrimitive } from "./primitives";
 import { CURVE_FIELDS, reshapeCurve } from "./curves";
@@ -181,6 +192,9 @@ export default function SelectionPanel({
   onUngroup,
   onToggleVisibility,
   onNotice,
+  playing = false,
+  onToggleMotion,
+  onMotionChange,
 }) {
   const [, refresh] = useState(0);
   const [collapsed, setCollapsed] = useState(false);
@@ -192,6 +206,7 @@ export default function SelectionPanel({
   const [textureUrl, setTextureUrl] = useState("");
   const [extrudeAmount, setExtrudeAmount] = useState(0.1);
   const [textDraft, setTextDraft] = useState("");
+  const [motionDrafts, setMotionDrafts] = useState({});
   const textureFile = useRef(null);
   const customTexture = useRef(null);
   const textureUrlRef = useRef("");
@@ -218,6 +233,7 @@ export default function SelectionPanel({
     setActiveSlot(0);
     setDraft(object.name || object.type || "Object");
     setTextDraft(object.userData?.studioText?.value || "");
+    setMotionDrafts({});
   }, [object]);
 
   useEffect(() => {
@@ -273,6 +289,7 @@ export default function SelectionPanel({
   const primitive = object.userData?.studioPrimitive;
   const curve = object.userData?.studioCurve;
   const textParams = object.userData?.studioText;
+  const move = getMove(object);
   // Imported clips live on the model root, so a selected child mesh still
   // reaches the mixer through its ancestors.
   let animationRoot = null;
@@ -294,6 +311,53 @@ export default function SelectionPanel({
     } catch {
       onNotice?.("Could not rebuild that text face.");
     }
+  };
+
+  const changeMove = (next) => {
+    if (!setMove(object, next)) return;
+    // Editing a point or the duration stops playback and previews A.
+    applyMoveAt(object, 0);
+    update();
+    onMotionChange?.();
+  };
+
+  const addMotion = () => {
+    if (!setMove(object, createMoveFromObject(object))) return;
+    applyMoveAt(object, 0);
+    setMotionDrafts({});
+    update();
+    onMotionChange?.();
+    onNotice?.("Added an A → B → A motion");
+  };
+
+  const useCurrentFor = (key) => {
+    const current = getMove(object);
+    if (!current) return;
+    const { x, y, z } = object.position;
+    setMotionDrafts({});
+    changeMove({ ...current, [key]: [x, y, z] });
+    onNotice?.(
+      key === "from"
+        ? "Set start A from the current position"
+        : "Set end B from the current position"
+    );
+  };
+
+  const changeMoveCoord = (key, axis, value) => {
+    const current = getMove(object);
+    if (!current) return;
+    const point = [...current[key]];
+    point[axis] = Number.isFinite(Number(value)) ? Number(value) : 0;
+    changeMove({ ...current, [key]: point });
+  };
+
+  const removeMotion = () => {
+    applyMoveAt(object, 0);
+    removeMove(object);
+    setMotionDrafts({});
+    update();
+    onMotionChange?.();
+    onNotice?.("Removed the motion");
   };
 
   const commitExtrude = () => {
@@ -887,6 +951,138 @@ export default function SelectionPanel({
           ))}
         </section>
 
+        <section className="inspector-section">
+          <div className="inspector-section-head">
+            <h3>Motion</h3>
+            {move && (
+              <button
+                type="button"
+                className="motion-remove"
+                title="Remove the motion"
+                aria-label="Remove motion"
+                onClick={removeMotion}
+              >
+                <Trash2 size={12} />
+              </button>
+            )}
+          </div>
+
+          {!move && (
+            <>
+              <p className="inspector-hint">
+                Move this object from A to B and back to A in a loop.
+              </p>
+              <div className="inspector-actions">
+                <button
+                  type="button"
+                  className="motion-add"
+                  title="Create an A → B → A move loop"
+                  onClick={addMotion}
+                >
+                  <Play size={12} /> Add A → B → A motion
+                </button>
+              </div>
+            </>
+          )}
+
+          {move && (
+            <>
+              {[
+                ["from", "A · Start", "Start"],
+                ["to", "B · End", "End"],
+              ].map(([key, label, aria]) => (
+                <div className="motion-point" key={key}>
+                  <div className="motion-point-head">
+                    <b>{label}</b>
+                    <button
+                      type="button"
+                      className="motion-use"
+                      title={`Use the current position for ${aria === "Start" ? "A" : "B"}`}
+                      onClick={() => useCurrentFor(key)}
+                    >
+                      Use current position
+                    </button>
+                  </div>
+                  <div className="motion-coords">
+                    {["x", "y", "z"].map((axis, index) => {
+                      const draftKey = `${key}-${index}`;
+                      return (
+                        <label className="inspector-input" key={axis}>
+                          <small>{axis}</small>
+                          <input
+                            type="number"
+                            step="0.1"
+                            aria-label={`${aria} position ${axis}`}
+                            value={
+                              draftKey in motionDrafts
+                                ? motionDrafts[draftKey]
+                                : number(move[key][index])
+                            }
+                            onChange={(event) => {
+                              const raw = event.target.value;
+                              setMotionDrafts((current) => ({
+                                ...current,
+                                [draftKey]: raw,
+                              }));
+                              // Keep "" and "-" while the user types a value.
+                              if (raw.trim() === "" || raw.trim() === "-") return;
+                              const parsed = Number(raw);
+                              if (Number.isFinite(parsed)) {
+                                changeMoveCoord(key, index, parsed);
+                              }
+                            }}
+                            onBlur={() =>
+                              setMotionDrafts((current) => {
+                                if (!(draftKey in current)) return current;
+                                const next = { ...current };
+                                delete next[draftKey];
+                                return next;
+                              })
+                            }
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+
+              <label className="inspector-slider">
+                <span>Loop time</span>
+                <input
+                  type="range"
+                  min={MIN_MOVE_DURATION}
+                  max={MAX_MOVE_DURATION}
+                  step={0.1}
+                  value={move.duration}
+                  aria-label="Loop time"
+                  onChange={(event) =>
+                    changeMove({ ...move, duration: Number(event.target.value) })
+                  }
+                />
+                <b>{move.duration.toFixed(1)}s</b>
+              </label>
+
+              <div className="inspector-actions motion-actions">
+                <button
+                  type="button"
+                  className={`motion-play${playing ? " is-playing" : ""}`}
+                  aria-pressed={playing}
+                  title={playing ? "Pause the A → B → A loop" : "Play the A → B → A loop"}
+                  onClick={onToggleMotion}
+                >
+                  {playing ? <Pause size={12} /> : <Play size={12} />}{" "}
+                  {playing ? "Pause loop" : "Play loop"}
+                </button>
+              </div>
+              <p className="inspector-hint">
+                A → B → A loop. Edit the points or move the object and use "Use
+                current position".
+              </p>
+            </>
+          )}
+        </section>
+
         {animationRoot && (
           <section className="inspector-section">
             <h3>Animation</h3>
@@ -1333,4 +1529,7 @@ SelectionPanel.propTypes = {
   onUngroup: PropTypes.func,
   onToggleVisibility: PropTypes.func,
   onNotice: PropTypes.func,
+  playing: PropTypes.bool,
+  onToggleMotion: PropTypes.func,
+  onMotionChange: PropTypes.func,
 };

@@ -29,6 +29,7 @@ import { LIGHTS } from "./lights";
 import { CURVES, normalizeCurveParams } from "./curves";
 import { cloneSceneObject, cloneSceneObjects, groupCopies } from "./clipboard";
 import { addSpinGroups, hasSpinMotion } from "./spinAnimation";
+import { hasMoveMotion } from "./motionAnimation";
 import { SceneCommandContext, createSceneController } from "./sceneCommands";
 import {
   BOOLEAN_LABELS,
@@ -100,7 +101,7 @@ export default function StudioPage({ onExit }) {
   const [cursor, setCursor] = useState([0, 0, 0]);
   const [cursorHold, setCursorHold] = useState(false);
   const [transformMode, setTransformMode] = useState("translate");
-  const [spinPlaying, setSpinPlaying] = useState(false);
+  const [motionPlaying, setMotionPlaying] = useState(false);
   const [view, setView] = useState({
     grid: true,
     isolate: false,
@@ -130,30 +131,40 @@ export default function StudioPage({ onExit }) {
   const cursorApi = useRef(null);
   const focusApi = useRef(null);
   const selectionRef = useRef(selection);
-  const spinPlayingRef = useRef(false);
+  const motionPlayingRef = useRef(false);
   const keyActions = useRef({});
   const [topbarHeight, setTopbarHeight] = useState(64);
 
   const selected = selection[0] || null;
   const readyKey = models.map((model) => (model.object ? "1" : "0")).join("");
-  const spinAvailable = useMemo(
-    () => hasSpinMotion(models.map((model) => model.object).filter(Boolean)),
+  const sceneObjects = useMemo(
+    () => models.map((model) => model.object).filter(Boolean),
     [models]
   );
+  const spinAvailable = useMemo(() => hasSpinMotion(sceneObjects), [sceneObjects]);
+  const moveAvailable = useMemo(() => hasMoveMotion(sceneObjects), [sceneObjects]);
+  const motionAvailable = spinAvailable || moveAvailable;
 
   useEffect(() => {
-    if (!spinAvailable) {
-      spinPlayingRef.current = false;
-      setSpinPlaying(false);
+    if (!motionAvailable) {
+      motionPlayingRef.current = false;
+      setMotionPlaying(false);
     }
-  }, [spinAvailable]);
+  }, [motionAvailable]);
 
-  const toggleSpin = useCallback(() => {
-    setSpinPlaying((current) => {
+  const toggleMotion = useCallback(() => {
+    setMotionPlaying((current) => {
       const next = !current;
-      spinPlayingRef.current = next;
+      motionPlayingRef.current = next;
       return next;
     });
+  }, []);
+
+  // Editing a loop pauses playback so the keys and the object do not fight.
+  const handleMotionChange = useCallback(() => {
+    motionPlayingRef.current = false;
+    setMotionPlaying(false);
+    setModels((prev) => prev.map((model) => ({ ...model })));
   }, []);
 
   useEffect(() => {
@@ -530,6 +541,14 @@ export default function StudioPage({ onExit }) {
       const clone = duplicateObject(object);
       clone.position.x += 0.4;
       clone.position.z += 0.4;
+      if (clone.userData?.studioMove) {
+        const { from, to, duration } = clone.userData.studioMove;
+        clone.userData.studioMove = {
+          from: [from[0] + 0.4, from[1], from[2] + 0.4],
+          to: [to[0] + 0.4, to[1], to[2] + 0.4],
+          duration,
+        };
+      }
       return addBuiltObject(clone, clone.name);
     });
     setSelection(clones);
@@ -1207,12 +1226,12 @@ export default function StudioPage({ onExit }) {
       return "Updated the view";
     },
     animate: (command = {}) => {
-      if (!spinAvailable) throw new Error("This scene has no rotor spin motion.");
+      if (!motionAvailable) throw new Error("This scene has no animation.");
       const next =
-        typeof command.playing === "boolean" ? command.playing : !spinPlayingRef.current;
-      spinPlayingRef.current = next;
-      setSpinPlaying(next);
-      return next ? "Started the rotor spin" : "Paused the rotor spin";
+        typeof command.playing === "boolean" ? command.playing : !motionPlayingRef.current;
+      motionPlayingRef.current = next;
+      setMotionPlaying(next);
+      return next ? "Started the animation" : "Paused the animation";
     },
     describe: () => ({
       objects: models.map((model) => {
@@ -1294,7 +1313,7 @@ export default function StudioPage({ onExit }) {
           selected={selected}
           selection={selection}
           transformMode={transformMode}
-          spinPlaying={spinPlaying}
+          motionPlaying={motionPlaying}
           scenePanelOpen={sceneOpen}
           cursorApi={cursorApi}
           focusApi={focusApi}
@@ -1481,6 +1500,9 @@ export default function StudioPage({ onExit }) {
           onRename={renameSelection}
           onUngroup={ungroupSelection}
           onClose={() => setInspectorOpen(false)}
+          playing={motionPlaying}
+          onToggleMotion={toggleMotion}
+          onMotionChange={handleMotionChange}
         />
       )}
 
@@ -1583,7 +1605,13 @@ export default function StudioPage({ onExit }) {
         onToggleCursor={() => setView((current) => ({ ...current, cursor: !current.cursor }))}
       />
 
-      {spinAvailable && <SpinControl playing={spinPlaying} onToggle={toggleSpin} />}
+      {motionAvailable && (
+        <SpinControl
+          playing={motionPlaying}
+          onToggle={toggleMotion}
+          hasMove={moveAvailable}
+        />
+      )}
 
       {notice && <div className="studio-notice">{notice}</div>}
     </div>

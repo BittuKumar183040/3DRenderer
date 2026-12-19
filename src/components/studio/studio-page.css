@@ -880,6 +880,118 @@
   margin-top: 7px;
 }
 
+/* Object motion: A → B → A loop controls. */
+.motion-remove {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #ececf3;
+  border-radius: 6px;
+  background: #fafaff;
+  color: #777b89;
+  cursor: pointer;
+  transition: background 0.16s var(--s-ease), border-color 0.16s var(--s-ease),
+    color 0.16s var(--s-ease);
+}
+
+.motion-remove:hover {
+  border-color: #f0cccc;
+  background: #fff5f5;
+  color: #c44545;
+}
+
+.inspector-actions .motion-add {
+  border-color: #dcd4f5;
+  background: #f2effd;
+  color: #5849c0;
+  font-weight: 650;
+}
+
+.inspector-actions .motion-add:hover {
+  border-color: #c8bdf2;
+  background: #e9e4fc;
+  color: #4838b8;
+}
+
+.motion-point {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid #eeeef5;
+  border-radius: 8px;
+  background: #fafaff;
+}
+
+.motion-point-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: #454857;
+  font-size: 10px;
+}
+
+.motion-point-head b {
+  font-weight: 650;
+}
+
+.motion-use {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #6658cc;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.motion-use:hover {
+  text-decoration: underline;
+}
+
+.motion-coords {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.motion-coords .inspector-input {
+  background: #fff;
+  border-color: #e8e6f2;
+}
+
+.motion-actions {
+  margin-top: 9px;
+  margin-bottom: 2px;
+}
+
+.motion-actions .motion-play {
+  border-color: #dcd4f5;
+  background: #f2effd;
+  color: #5849c0;
+  font-weight: 650;
+}
+
+.motion-actions .motion-play:hover {
+  border-color: #c8bdf2;
+  background: #e9e4fc;
+  color: #4838b8;
+}
+
+.motion-actions .motion-play.is-playing {
+  border-color: #5f50d6;
+  background: #5f50d6;
+  color: #fff;
+}
+
+.motion-actions .motion-play.is-playing:hover {
+  border-color: #4f40c2;
+  background: #4f40c2;
+  color: #fff;
+}
+
 .inspector-texture {
   display: flex;
   align-items: center;
