@@ -1,25 +1,19 @@
-name: Aiven keep-alive
+name: Aiven Keep Alive
 
 on:
   schedule:
-    - cron: "0 */4 * * *"   # every 4 hours (UTC)
-  workflow_dispatch:         # lets you run it manually from the Actions tab
+    - cron: "0 */4 * * *"
+  workflow_dispatch:
 
 jobs:
   keepalive:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 2
+
     steps:
-      - name: Ping Aiven PostgreSQL
+      - name: Ping PostgreSQL
         env:
           DATABASE_URL: ${{ secrets.AIVEN_DATABASE_URL }}
+          PGCONNECT_TIMEOUT: 15
         run: |
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-          CREATE TABLE IF NOT EXISTS keepalive (
-            id INT PRIMARY KEY,
-            last_ping TIMESTAMPTZ NOT NULL
-          );
-          INSERT INTO keepalive (id, last_ping) VALUES (1, now())
-          ON CONFLICT (id) DO UPDATE SET last_ping = now();
-          SELECT last_ping FROM keepalive WHERE id = 1;
-          SQL
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "SELECT 1;"
