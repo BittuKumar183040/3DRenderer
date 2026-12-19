@@ -7,6 +7,7 @@ import {
 } from "../templates";
 import { createPrimitive } from "../primitives";
 import { MESH_KEYS, planFromSpec } from "../ai/sceneSpec";
+import { addSpinGroups, advanceSpin, collectSpinNodes } from "../spinAnimation";
 
 /** Builds a plan into real meshes and returns them in a world-space group. */
 function buildMeshes(plan) {
@@ -97,6 +98,37 @@ describe("templates: helicopter plan", () => {
     expect(template.name).toBe("Rescue helicopter");
     expect(template.plan).toBe(HELICOPTER_PLAN);
     expect(template.description).toContain(String(HELICOPTER_PLAN.nodes.length));
+  });
+
+  it("declares optional main and tail rotor spin animations", () => {
+    expect(HELICOPTER_PLAN.animations).toHaveLength(2);
+    const [main, tail] = HELICOPTER_PLAN.animations;
+    expect(main).toMatchObject({
+      id: "main-rotor",
+      name: "Main rotor",
+      pivot: [0, 4.65, -0.78],
+      axis: "y",
+      speed: 3,
+    });
+    expect(tail).toMatchObject({
+      id: "tail-rotor",
+      name: "Tail rotor",
+      pivot: [0.38, 4.05, -5.45],
+      axis: "x",
+      speed: 7.5,
+    });
+    expect(main.parts).toHaveLength(16);
+    expect(tail.parts).toHaveLength(6);
+
+    const byId = new Map(HELICOPTER_PLAN.nodes.map((node) => [node.id, node.name]));
+    expect(main.parts.map((id) => byId.get(id))).toEqual(
+      expect.arrayContaining(["Main rotor blade 1", "Main rotor white tip 4", "Main rotor grip 2"])
+    );
+    expect(tail.parts.map((id) => byId.get(id))).toEqual(
+      expect.arrayContaining(["Tail rotor blade 1", "Tail rotor blade tip 3"])
+    );
+    expect(main.parts.every((id) => byId.has(id))).toBe(true);
+    expect(tail.parts.every((id) => byId.has(id))).toBe(true);
   });
 });
 
@@ -205,5 +237,45 @@ describe("templates: helicopter geometry", () => {
     expect(rightBox.min.x).toBeGreaterThan(0.9);
     expect(leftBox.max.x).toBeLessThan(-0.9);
     expect(rightBox.getSize(new THREE.Vector3()).y).toBeGreaterThan(1.3);
+  });
+
+  it("wraps the rotor parts in two pivots without moving them", () => {
+    const { group, meshes } = buildMeshes(HELICOPTER_PLAN);
+    const before = new THREE.Box3().setFromObject(group);
+    const motions = addSpinGroups(group, meshes, HELICOPTER_PLAN.animations);
+    const after = new THREE.Box3().setFromObject(group);
+
+    expect(motions.map((motion) => motion.name)).toEqual(["Main rotor", "Tail rotor"]);
+    expect(motions.map((motion) => motion.parts)).toEqual([16, 6]);
+    expect(after.min.toArray()).toEqual(before.min.toArray().map((value) => expect.closeTo(value, 5)));
+    expect(after.max.toArray()).toEqual(before.max.toArray().map((value) => expect.closeTo(value, 5)));
+
+    const pivots = collectSpinNodes([group]);
+    expect(pivots.map((pivot) => pivot.name)).toEqual(["Main rotor", "Tail rotor"]);
+    expect(group.children.filter((child) => child.userData.studioSpin)).toHaveLength(2);
+  });
+
+  it("turns both rotors when the spin is advanced", () => {
+    const { group, meshes } = buildMeshes(HELICOPTER_PLAN);
+    addSpinGroups(group, meshes, HELICOPTER_PLAN.animations);
+    const pivots = collectSpinNodes([group]);
+    const [main, tail] = pivots;
+    const blade = named([...meshes.values()], /^Main rotor blade 1$/)[0];
+    const tip = named([...meshes.values()], /^Tail rotor blade tip 1$/)[0];
+    const radius = () => blade.position.length();
+    const startRadius = radius();
+    const startTip = new THREE.Vector3();
+    tip.getWorldPosition(startTip);
+
+    expect(advanceSpin(pivots, 0.05)).toBe(2);
+    expect(main.rotation.y).toBeCloseTo(0.15, 6);
+    expect(tail.rotation.x).toBeCloseTo(0.375, 6);
+    expect(radius()).toBeCloseTo(startRadius, 6);
+    const movedTip = new THREE.Vector3();
+    tip.getWorldPosition(movedTip);
+    expect(movedTip.distanceTo(startTip)).toBeGreaterThan(0.01);
+    // Only the rotors move; the fuselage stays still.
+    const body = named([...meshes.values()], /^Fuselage body$/)[0];
+    expect(body.rotation.toArray().slice(0, 3)).toEqual([0, 0, 0]);
   });
 });

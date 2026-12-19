@@ -17,6 +17,7 @@ import StudioGrid from "./StudioGrid";
 import CurveHandles from "./CurveHandles";
 import TransformGizmo from "./TransformGizmo";
 import { MODEL_TARGET_SIZE } from "./loadModel";
+import { advanceSpin, collectSpinNodes } from "./spinAnimation";
 
 const HALF_MODEL = MODEL_TARGET_SIZE / 2;
 
@@ -88,6 +89,26 @@ FrameAll.propTypes = {
   models: PropTypes.array.isRequired,
   readyKey: PropTypes.string.isRequired,
   fitKey: PropTypes.number.isRequired,
+};
+
+/** Turns every template spin pivot while playback is on. */
+function SpinTicker({ objects, playing }) {
+  const nodes = useMemo(() => collectSpinNodes(objects), [objects]);
+
+  useFrame((_, delta) => {
+    if (playing) advanceSpin(nodes, delta);
+  });
+
+  return null;
+}
+
+SpinTicker.propTypes = {
+  objects: PropTypes.array.isRequired,
+  playing: PropTypes.bool,
+};
+
+SpinTicker.defaultProps = {
+  playing: false,
 };
 
 /**
@@ -498,6 +519,7 @@ export default function StudioCanvas({
   selected,
   selection,
   transformMode,
+  spinPlaying = false,
   scenePanelOpen,
   cursorApi,
   focusApi,
@@ -585,6 +607,7 @@ export default function StudioCanvas({
         <SceneHelpers models={models} selected={selected} onSelect={onSelect} />
       )}
       <AnimationTicker mixers={mixers} />
+      <SpinTicker objects={objects} playing={spinPlaying} />
 
       {editable && (
         <>
@@ -643,6 +666,7 @@ StudioCanvas.propTypes = {
   selected: PropTypes.object,
   selection: PropTypes.arrayOf(PropTypes.object),
   transformMode: PropTypes.oneOf(["select", "translate", "rotate", "scale"]).isRequired,
+  spinPlaying: PropTypes.bool,
   scenePanelOpen: PropTypes.bool,
   cursorApi: PropTypes.shape({ current: PropTypes.any }),
   focusApi: PropTypes.shape({ current: PropTypes.any }),

@@ -84,6 +84,25 @@ describe("clipboard: cloneSceneObject", () => {
     expect(copy.userData.studioMixer).toBeUndefined();
     expect(copy.userData.studioAnimations).toBeUndefined();
   });
+
+  it("deep-copies spin motion data so a copy spins on its own", () => {
+    const group = new THREE.Group();
+    const pivot = new THREE.Group();
+    pivot.name = "Main rotor";
+    pivot.userData.studioSpin = { axis: "y", speed: 3 };
+    group.add(pivot);
+    group.userData.studioMotions = [{ id: "main-rotor", name: "Main rotor" }];
+
+    const copy = cloneSceneObject(group);
+    const copyPivot = copy.children[0];
+    expect(copyPivot.name).toBe("Main rotor");
+    expect(copyPivot.userData.studioSpin).toEqual({ axis: "y", speed: 3 });
+    expect(copyPivot.userData.studioSpin).not.toBe(pivot.userData.studioSpin);
+    expect(copy.userData.studioMotions).toEqual(group.userData.studioMotions);
+    expect(copy.userData.studioMotions).not.toBe(group.userData.studioMotions);
+    copyPivot.userData.studioSpin.speed = 9;
+    expect(pivot.userData.studioSpin.speed).toBe(3);
+  });
 });
 
 describe("clipboard: cloneSceneObjects", () => {

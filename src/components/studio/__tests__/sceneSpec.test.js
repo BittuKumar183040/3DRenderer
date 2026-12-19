@@ -5,6 +5,7 @@ import {
   MESH_PARAMS,
   MATERIALS,
   DEFAULT_COLORS,
+  SPIN_AXES,
   MAX_NODES,
   MAX_DEPTH,
   SCENE_SPEC_SCHEMA,
@@ -427,6 +428,117 @@ describe("sceneSpec: planFromSpec", () => {
       parent: index === 0 ? "" : `n${index - 1}`,
     }));
     expect(planFromSpec(spec(nodes)).nodes).toHaveLength(MAX_DEPTH + 1);
+  });
+});
+
+describe("sceneSpec: plan animations", () => {
+  it("returns an empty animation list when the spec has none", () => {
+    expect(planFromSpec(spec([{ id: "a", mesh: "cube" }])).animations).toEqual([]);
+    expect(SPIN_AXES).toEqual(["x", "y", "z"]);
+  });
+
+  it("resolves part names to node ids and clamps the speed", () => {
+    const plan = planFromSpec(
+      spec(
+        [
+          { id: "blade-a", name: "Blade A", mesh: "cube" },
+          { id: "blade-b", name: "Blade B", mesh: "cube" },
+        ],
+        {
+          animations: [
+            {
+              id: "Rotor Spin!",
+              name: "Rotor",
+              parts: ["Blade A", "blade-b"],
+              pivot: [1, 2, 3],
+              axis: "x",
+              speed: 999,
+            },
+          ],
+        }
+      )
+    );
+    expect(plan.animations).toEqual([
+      {
+        id: "rotor-spin",
+        name: "Rotor",
+        parts: ["blade-a", "blade-b"],
+        pivot: [1, 2, 3],
+        axis: "x",
+        speed: 30,
+      },
+    ]);
+    expect(plan.warnings).toEqual([]);
+  });
+
+  it("fills in safe animation defaults", () => {
+    const plan = planFromSpec(
+      spec([{ id: "blade", name: "Blade", mesh: "cube" }], {
+        animations: [{ parts: ["blade"], axis: "sideways", speed: "fast" }],
+      })
+    );
+    expect(plan.animations[0]).toEqual({
+      id: "motion-1",
+      name: "Spin 1",
+      parts: ["blade"],
+      pivot: [0, 0, 0],
+      axis: "y",
+      speed: 1,
+    });
+  });
+
+  it("gives duplicate animation ids a unique suffix", () => {
+    const plan = planFromSpec(
+      spec(
+        [
+          { id: "a", mesh: "cube" },
+          { id: "b", mesh: "cube" },
+        ],
+        {
+          animations: [
+            { id: "spin", name: "One", parts: ["a"] },
+            { id: "spin", name: "Two", parts: ["b"] },
+          ],
+        }
+      )
+    );
+    expect(plan.animations.map((animation) => animation.id)).toEqual(["spin", "spin-2"]);
+  });
+
+  it("keeps a part in the first animation that claims it", () => {
+    const plan = planFromSpec(
+      spec(
+        [
+          { id: "a", mesh: "cube" },
+          { id: "b", mesh: "cube" },
+        ],
+        {
+          animations: [
+            { name: "First", parts: ["a", "b"] },
+            { name: "Second", parts: ["b"] },
+          ],
+        }
+      )
+    );
+    expect(plan.animations).toHaveLength(1);
+    expect(plan.animations[0].parts).toEqual(["a", "b"]);
+    expect(plan.warnings.join(" ")).toContain("no usable parts");
+  });
+
+  it("skips nested parts and animations that are not objects", () => {
+    const plan = planFromSpec(
+      spec(
+        [
+          { id: "base", mesh: "cube" },
+          { id: "top", mesh: "cube", parent: "base" },
+        ],
+        { animations: ["spin", { name: "Nested", parts: ["top"] }] }
+      )
+    );
+    expect(plan.animations).toEqual([]);
+    expect(plan.warnings.length).toBeGreaterThanOrEqual(2);
+    expect(plan.warnings.join(" ")).toContain("is not an object");
+    expect(plan.warnings.join(" ")).toContain("not a top-level mesh");
   });
 });
 

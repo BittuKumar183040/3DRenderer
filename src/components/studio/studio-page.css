@@ -575,7 +575,7 @@
 .studio-notice {
   position: absolute;
   left: 50%;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(68px + env(safe-area-inset-bottom, 0px));
   z-index: 55;
   padding: 8px 14px;
   border-radius: 9px;
@@ -1814,6 +1814,64 @@
   to {
     opacity: 1;
     transform: none;
+  }
+}
+
+/* Template motion control — bottom centre, clear of the two docks. */
+
+.studio-spin {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 24;
+  transform: translateX(-50%);
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.studio-spin-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border: 1px solid rgba(20, 20, 30, 0.1);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  color: #2a2a35;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(15, 15, 30, 0.16), 0 0 1px rgba(0, 0, 0, 0.16);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, color 0.12s ease,
+    border-color 0.12s ease;
+}
+
+.studio-spin-toggle:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px rgba(15, 15, 30, 0.2), 0 0 1px rgba(0, 0, 0, 0.18);
+}
+
+.studio-spin-toggle:active {
+  transform: scale(0.97);
+}
+
+.studio-spin-toggle.is-playing {
+  border-color: rgba(106, 95, 208, 0.35);
+  color: #5747c8;
+  background: #fff;
+}
+
+.studio-spin-toggle.is-playing svg {
+  color: #7162e8;
+}
+
+@media (max-width: 760px) {
+  .studio-spin {
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    z-index: 22;
   }
 }
 

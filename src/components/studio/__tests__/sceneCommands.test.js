@@ -30,6 +30,7 @@ function makeHandlers() {
     "cursor",
     "view",
     "buildPlan",
+    "animate",
     "describe",
   ];
   const handlers = {};
@@ -128,6 +129,8 @@ describe("sceneCommands: createSceneController", () => {
       [{ type: "moveToCursor" }, "moveToCursor", undefined],
       [{ type: "dropToGround" }, "dropToGround", undefined],
       [{ type: "align" }, "alignSelection", undefined],
+      [{ type: "animate", playing: true }, "animate", { type: "animate", playing: true }],
+      [{ type: "animate" }, "animate", { type: "animate" }],
     ];
     cases.forEach(([command, handler, arg]) => {
       const result = controller.execute(command);

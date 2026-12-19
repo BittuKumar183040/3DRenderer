@@ -453,6 +453,7 @@ export function buildHelicopterSpec() {
   });
 
   const tailHub = [0.38, 4.05, -5.45];
+  const tailRotorParts = [];
   cylinder(
     "Tail rotor hub",
     { radius: 0.12, height: 0.3, sides: 18 },
@@ -481,6 +482,7 @@ export function buildHelicopterSpec() {
       "paint",
       { rotation: [angle, 0, 0] }
     );
+    tailRotorParts.push(`Tail rotor blade ${index + 1}`, `Tail rotor blade tip ${index + 1}`);
   });
 
   // ------------------------------------------------------------------
@@ -518,6 +520,7 @@ export function buildHelicopterSpec() {
   sphere("Rotor hub", 0.3, [1.35, 0.55, 1.35], [0, 4.63, mastZ], SILVER, "chrome");
 
   const hub = [0, 4.65, mastZ];
+  const mainRotorParts = [];
   const bladeLength = 5.8;
   const bladeAngles = [0.32, 0.32 + PI / 2, 0.32 + PI, 0.32 + (3 * PI) / 2];
   bladeAngles.forEach((angle, index) => {
@@ -558,6 +561,12 @@ export function buildHelicopterSpec() {
       "chrome",
       { rotation: [0, angle, 0] }
     );
+    mainRotorParts.push(
+      `Main rotor blade ${index + 1}`,
+      `Main rotor red tip ${index + 1}`,
+      `Main rotor white tip ${index + 1}`,
+      `Main rotor grip ${index + 1}`
+    );
   });
 
   return {
@@ -565,6 +574,24 @@ export function buildHelicopterSpec() {
     summary:
       "Red rescue helicopter built from primitives: glazed cockpit, star emblem, engine intakes, tail rotor, skids and a four-blade main rotor.",
     nodes,
+    animations: [
+      {
+        id: "main-rotor",
+        name: "Main rotor",
+        parts: mainRotorParts,
+        pivot: hub,
+        axis: "y",
+        speed: 3,
+      },
+      {
+        id: "tail-rotor",
+        name: "Tail rotor",
+        parts: tailRotorParts,
+        pivot: tailHub,
+        axis: "x",
+        speed: 7.5,
+      },
+    ],
   };
 }
 

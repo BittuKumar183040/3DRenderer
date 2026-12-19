@@ -10,7 +10,13 @@ import { clone as cloneSkeleton } from "three/examples/jsm/utils/SkeletonUtils.j
  */
 
 /** Records that hold editable values and must not be shared with the original. */
-const CLONED_USER_DATA = ["studioPrimitive", "studioCurve", "studioText"];
+const CLONED_USER_DATA = [
+  "studioPrimitive",
+  "studioCurve",
+  "studioText",
+  "studioSpin",
+  "studioMotions",
+];
 
 function cloneUserData(source = {}) {
   const data = { ...source };

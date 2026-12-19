@@ -137,9 +137,11 @@ export const DEFAULT_COLORS = [
 
 export const MAX_NODES = 200;
 export const MAX_DEPTH = 6;
+export const SPIN_AXES = ["x", "y", "z"];
 const MAX_POSITION = 500;
 const MAX_SCALE = 50;
 const MIN_SCALE = 0.01;
+const MAX_SPIN_SPEED = 30;
 
 const PARAM_SCHEMA = {
   type: "object",
@@ -308,6 +310,81 @@ function resolveMesh(raw) {
 }
 
 /**
+ * Validates optional spin animations. Parts can be given by node id or name;
+ * top-level parts stay with the first animation that claims them so two
+ * pivots never fight over one mesh.
+ */
+function normalizeAnimations(rawAnimations, nodes, warnings) {
+  if (!Array.isArray(rawAnimations)) return [];
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const byName = new Map();
+  nodes.forEach((node) => {
+    const key = node.name.trim().toLowerCase();
+    byName.set(key, [...(byName.get(key) || []), node]);
+  });
+
+  const claimed = new Set();
+  const usedIds = new Set();
+  const animations = [];
+
+  rawAnimations.forEach((raw, index) => {
+    const label = isObject(raw) && raw.name ? String(raw.name).trim() : `Animation ${index + 1}`;
+    if (!isObject(raw)) {
+      warnings.push(`${label} is not an object; skipped.`);
+      return;
+    }
+
+    const wanted = [];
+    (Array.isArray(raw.parts) ? raw.parts : []).forEach((ref) => {
+      const key = String(ref ?? "").trim().toLowerCase();
+      if (!key) return;
+      const matches = byId.has(key) ? [byId.get(key)] : byName.get(key) || [];
+      matches.forEach((node) => {
+        if (!wanted.includes(node)) wanted.push(node);
+      });
+    });
+
+    const parts = [];
+    wanted.forEach((node) => {
+      if (node.parent) {
+        warnings.push(`“${node.name}” is not a top-level mesh; skipped in ${label}.`);
+        return;
+      }
+      if (claimed.has(node.id)) {
+        warnings.push(`“${node.name}” is used by more than one animation; kept in the first.`);
+        return;
+      }
+      parts.push(node.id);
+    });
+    if (!parts.length) {
+      warnings.push(`${label} has no usable parts; skipped.`);
+      return;
+    }
+    parts.forEach((id) => claimed.add(id));
+
+    let id = String(raw.id || raw.name || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    if (!id) id = `motion-${index + 1}`;
+    while (usedIds.has(id)) id = `${id}-${index + 1}`;
+    usedIds.add(id);
+
+    animations.push({
+      id,
+      name: String(raw.name || "").trim() || `Spin ${index + 1}`,
+      parts,
+      pivot: vec3(raw.pivot, [0, 0, 0]),
+      axis: SPIN_AXES.includes(raw.axis) ? raw.axis : "y",
+      speed: clamp(num(raw.speed, 1), -MAX_SPIN_SPEED, MAX_SPIN_SPEED),
+    });
+  });
+
+  return animations;
+}
+
+/**
  * Text from a model → plain object. Accepts a bare JSON object, a fenced
  * ```json block, or JSON surrounded by chatter.
  */
@@ -423,6 +500,7 @@ export function planFromSpec(spec) {
     name: String(source.name || "").trim() || "AI object",
     summary: String(source.summary || "").trim(),
     nodes,
+    animations: normalizeAnimations(source.animations, nodes, warnings),
     warnings,
   };
 }

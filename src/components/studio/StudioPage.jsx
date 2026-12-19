@@ -12,6 +12,7 @@ import ModelSidebar from "./ModelSidebar";
 import CursorMenu from "./CursorMenu";
 import TransformBar from "./TransformBar";
 import ExportMenu from "./ExportMenu";
+import SpinControl from "./SpinControl";
 import SelectionPanel from "./SelectionPanel";
 import MultiSelectionPanel from "./MultiSelectionPanel";
 import PrimitiveDialog from "./PrimitiveDialog";
@@ -27,6 +28,7 @@ import { MATERIALS } from "./ai/sceneSpec";
 import { LIGHTS } from "./lights";
 import { CURVES, normalizeCurveParams } from "./curves";
 import { cloneSceneObject, cloneSceneObjects, groupCopies } from "./clipboard";
+import { addSpinGroups, hasSpinMotion } from "./spinAnimation";
 import { SceneCommandContext, createSceneController } from "./sceneCommands";
 import {
   BOOLEAN_LABELS,
@@ -98,6 +100,7 @@ export default function StudioPage({ onExit }) {
   const [cursor, setCursor] = useState([0, 0, 0]);
   const [cursorHold, setCursorHold] = useState(false);
   const [transformMode, setTransformMode] = useState("translate");
+  const [spinPlaying, setSpinPlaying] = useState(false);
   const [view, setView] = useState({
     grid: true,
     isolate: false,
@@ -127,11 +130,31 @@ export default function StudioPage({ onExit }) {
   const cursorApi = useRef(null);
   const focusApi = useRef(null);
   const selectionRef = useRef(selection);
+  const spinPlayingRef = useRef(false);
   const keyActions = useRef({});
   const [topbarHeight, setTopbarHeight] = useState(64);
 
   const selected = selection[0] || null;
   const readyKey = models.map((model) => (model.object ? "1" : "0")).join("");
+  const spinAvailable = useMemo(
+    () => hasSpinMotion(models.map((model) => model.object).filter(Boolean)),
+    [models]
+  );
+
+  useEffect(() => {
+    if (!spinAvailable) {
+      spinPlayingRef.current = false;
+      setSpinPlaying(false);
+    }
+  }, [spinAvailable]);
+
+  const toggleSpin = useCallback(() => {
+    setSpinPlaying((current) => {
+      const next = !current;
+      spinPlayingRef.current = next;
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     cursorRef.current = cursor;
@@ -1031,6 +1054,9 @@ export default function StudioPage({ onExit }) {
         (parent || group).add(mesh);
       });
 
+      // Wrap each animated group of parts in its own pivot at the hub point.
+      addSpinGroups(group, meshes, plan.animations);
+
       // Top-level necks land on the 3D cursor, like every other insertion.
       group.position.set(...cursorRef.current);
       addBuiltObject(group, group.name);
@@ -1180,6 +1206,14 @@ export default function StudioPage({ onExit }) {
       if (command.reset) resetScene();
       return "Updated the view";
     },
+    animate: (command = {}) => {
+      if (!spinAvailable) throw new Error("This scene has no rotor spin motion.");
+      const next =
+        typeof command.playing === "boolean" ? command.playing : !spinPlayingRef.current;
+      spinPlayingRef.current = next;
+      setSpinPlaying(next);
+      return next ? "Started the rotor spin" : "Paused the rotor spin";
+    },
     describe: () => ({
       objects: models.map((model) => {
         let meshes = 0;
@@ -1260,6 +1294,7 @@ export default function StudioPage({ onExit }) {
           selected={selected}
           selection={selection}
           transformMode={transformMode}
+          spinPlaying={spinPlaying}
           scenePanelOpen={sceneOpen}
           cursorApi={cursorApi}
           focusApi={focusApi}
@@ -1547,6 +1582,8 @@ export default function StudioPage({ onExit }) {
         onCursorToView={cursorToView}
         onToggleCursor={() => setView((current) => ({ ...current, cursor: !current.cursor }))}
       />
+
+      {spinAvailable && <SpinControl playing={spinPlaying} onToggle={toggleSpin} />}
 
       {notice && <div className="studio-notice">{notice}</div>}
     </div>
