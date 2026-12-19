@@ -28,7 +28,8 @@ export function addSpinGroups(group, meshes, animations = []) {
   const motions = [];
 
   animations.forEach((animation, index) => {
-    if (!animation) return;
+    // Swing animations are built by swingAnimation.js, not as constant spins.
+    if (!animation || animation.type === "swing") return;
     const parts = Array.isArray(animation.parts) ? animation.parts : [];
     const members = [];
     parts.forEach((id) => {

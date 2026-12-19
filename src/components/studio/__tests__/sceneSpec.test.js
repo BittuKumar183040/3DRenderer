@@ -540,6 +540,84 @@ describe("sceneSpec: plan animations", () => {
     expect(plan.warnings.join(" ")).toContain("is not an object");
     expect(plan.warnings.join(" ")).toContain("not a top-level mesh");
   });
+
+  it("normalizes a swing animation with axis, angle, period and phase", () => {
+    const plan = planFromSpec(
+      spec(
+        [
+          { id: "seat", name: "Seat", mesh: "cube" },
+          { id: "chain", name: "Chain", mesh: "cylinder" },
+        ],
+        {
+          animations: [
+            {
+              id: "Swing!",
+              name: "Seat swing",
+              type: "swing",
+              parts: ["Seat", "chain"],
+              pivot: [1, 2, 3],
+              axis: "z",
+              angle: 9,
+              period: 999,
+              phase: 99,
+            },
+          ],
+        }
+      )
+    );
+    expect(plan.animations).toEqual([
+      {
+        id: "swing",
+        name: "Seat swing",
+        parts: ["seat", "chain"],
+        pivot: [1, 2, 3],
+        type: "swing",
+        axis: "z",
+        angle: Math.PI / 2,
+        period: 30,
+        phase: Math.PI * 2,
+      },
+    ]);
+    expect(plan.warnings).toEqual([]);
+  });
+
+  it("fills in safe swing defaults without changing spin entries", () => {
+    const plan = planFromSpec(
+      spec(
+        [
+          { id: "a", mesh: "cube" },
+          { id: "b", mesh: "cube" },
+        ],
+        {
+          animations: [
+            { type: "swing", parts: ["a"], axis: "sideways", angle: "bad", period: -4 },
+            { parts: ["b"], axis: "y", speed: 2 },
+          ],
+        }
+      )
+    );
+    expect(plan.animations).toEqual([
+      {
+        id: "motion-1",
+        name: "Swing 1",
+        parts: ["a"],
+        pivot: [0, 0, 0],
+        type: "swing",
+        axis: "x",
+        angle: 0.5,
+        period: 0.2,
+        phase: 0,
+      },
+      {
+        id: "motion-2",
+        name: "Spin 2",
+        parts: ["b"],
+        pivot: [0, 0, 0],
+        axis: "y",
+        speed: 2,
+      },
+    ]);
+  });
 });
 
 describe("sceneSpec: planToSummary", () => {

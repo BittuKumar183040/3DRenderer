@@ -64,6 +64,11 @@ const CURVE_ICONS = {
   circle: CircleDashed,
 };
 
+const TEMPLATE_ICONS = {
+  helicopter: Helicopter,
+  playground: Shapes,
+};
+
 /**
  * Resource Manager docked under the scene tree: insert a built-in model, add a
  * basic mesh, lamp, 3D text or curve, or upload GLB/GLTF files. Adds are split
@@ -208,17 +213,20 @@ export default function ResourceManager({
 
             {templateOpen && (
               <div className="resource-grid">
-                {STUDIO_TEMPLATES.map((item) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    title={item.description}
-                    onClick={() => onTemplate?.(item)}
-                  >
-                    <Helicopter size={14} />
-                    <span>{item.name}</span>
-                  </button>
-                ))}
+                {STUDIO_TEMPLATES.map((item) => {
+                  const Icon = TEMPLATE_ICONS[item.key] || Box;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      title={item.description}
+                      onClick={() => onTemplate?.(item)}
+                    >
+                      <Icon size={14} />
+                      <span>{item.name}</span>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </>

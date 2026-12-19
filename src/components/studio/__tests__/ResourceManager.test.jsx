@@ -82,6 +82,15 @@ describe("ResourceManager", () => {
     expect(handlers.onTemplate).toHaveBeenCalledWith(STUDIO_TEMPLATES[0]);
   });
 
+  it("lists the playground template and sends it through the same callback", () => {
+    const handlers = setup();
+    fireEvent.click(screen.getByRole("button", { name: /Start from a template/i }));
+    const button = screen.getByRole("button", { name: "Playground" });
+    expect(button).toHaveAttribute("title", STUDIO_TEMPLATES[1].description);
+    fireEvent.click(button);
+    expect(handlers.onTemplate).toHaveBeenCalledWith(STUDIO_TEMPLATES[1]);
+  });
+
   it("collapses the template list again", () => {
     setup();
     const toggle = screen.getByRole("button", { name: /Start from a template/i });

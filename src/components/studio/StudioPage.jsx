@@ -29,6 +29,7 @@ import { LIGHTS } from "./lights";
 import { CURVES, normalizeCurveParams } from "./curves";
 import { cloneSceneObject, cloneSceneObjects, groupCopies } from "./clipboard";
 import { addSpinGroups, hasSpinMotion } from "./spinAnimation";
+import { addSwingGroups, hasSwingMotion } from "./swingAnimation";
 import { hasMoveMotion } from "./motionAnimation";
 import { SceneCommandContext, createSceneController } from "./sceneCommands";
 import {
@@ -142,8 +143,9 @@ export default function StudioPage({ onExit }) {
     [models]
   );
   const spinAvailable = useMemo(() => hasSpinMotion(sceneObjects), [sceneObjects]);
+  const swingAvailable = useMemo(() => hasSwingMotion(sceneObjects), [sceneObjects]);
   const moveAvailable = useMemo(() => hasMoveMotion(sceneObjects), [sceneObjects]);
-  const motionAvailable = spinAvailable || moveAvailable;
+  const motionAvailable = spinAvailable || swingAvailable || moveAvailable;
 
   useEffect(() => {
     if (!motionAvailable) {
@@ -1075,6 +1077,7 @@ export default function StudioPage({ onExit }) {
 
       // Wrap each animated group of parts in its own pivot at the hub point.
       addSpinGroups(group, meshes, plan.animations);
+      addSwingGroups(group, meshes, plan.animations);
 
       // Top-level necks land on the 3D cursor, like every other insertion.
       group.position.set(...cursorRef.current);
@@ -1609,7 +1612,7 @@ export default function StudioPage({ onExit }) {
         <SpinControl
           playing={motionPlaying}
           onToggle={toggleMotion}
-          hasMove={moveAvailable}
+          hasMove={moveAvailable || swingAvailable}
         />
       )}
 

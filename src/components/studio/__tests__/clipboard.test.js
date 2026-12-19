@@ -114,6 +114,23 @@ describe("clipboard: cloneSceneObject", () => {
     copyPivot.userData.studioSpin.speed = 9;
     expect(pivot.userData.studioSpin.speed).toBe(3);
   });
+
+  it("deep-copies swing motion data so a copy rocks on its own", () => {
+    const group = new THREE.Group();
+    const pivot = new THREE.Group();
+    pivot.name = "Swing 1";
+    pivot.userData.studioSwing = { axis: "x", angle: 0.42, period: 2.8, phase: 0 };
+    group.add(pivot);
+    group.userData.studioMotions = [{ id: "swing-1", name: "Swing 1" }];
+
+    const copy = cloneSceneObject(group);
+    const copyPivot = copy.children[0];
+    expect(copyPivot.userData.studioSwing).toEqual(pivot.userData.studioSwing);
+    expect(copyPivot.userData.studioSwing).not.toBe(pivot.userData.studioSwing);
+    copyPivot.userData.studioSwing.angle = 1.2;
+    expect(pivot.userData.studioSwing.angle).toBe(0.42);
+    expect(copy.userData.studioMotions).not.toBe(group.userData.studioMotions);
+  });
 });
 
 describe("clipboard: cloneSceneObjects", () => {

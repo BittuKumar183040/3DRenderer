@@ -18,6 +18,7 @@ import CurveHandles from "./CurveHandles";
 import TransformGizmo from "./TransformGizmo";
 import { MODEL_TARGET_SIZE } from "./loadModel";
 import { advanceSpin, collectSpinNodes } from "./spinAnimation";
+import { advanceSwing, collectSwingNodes } from "./swingAnimation";
 import { advanceMoves, collectMoveNodes } from "./motionAnimation";
 
 const HALF_MODEL = MODEL_TARGET_SIZE / 2;
@@ -109,6 +110,35 @@ SpinTicker.propTypes = {
 };
 
 SpinTicker.defaultProps = {
+  playing: false,
+};
+
+/** Rocks every swing pivot while playback is on. */
+function SwingTicker({ objects, playing }) {
+  const nodes = useMemo(() => collectSwingNodes(objects), [objects]);
+  const elapsed = useRef(0);
+  const wasPlaying = useRef(false);
+
+  useEffect(() => {
+    // Each Play starts every swing at its built starting pose again.
+    if (playing && !wasPlaying.current) elapsed.current = 0;
+    wasPlaying.current = playing;
+  }, [playing]);
+
+  useFrame((_, delta) => {
+    if (!playing || !nodes.length) return;
+    elapsed.current = advanceSwing(nodes, elapsed.current, delta);
+  });
+
+  return null;
+}
+
+SwingTicker.propTypes = {
+  objects: PropTypes.array.isRequired,
+  playing: PropTypes.bool,
+};
+
+SwingTicker.defaultProps = {
   playing: false,
 };
 
@@ -638,6 +668,7 @@ export default function StudioCanvas({
       )}
       <AnimationTicker mixers={mixers} />
       <SpinTicker objects={objects} playing={motionPlaying} />
+      <SwingTicker objects={objects} playing={motionPlaying} />
       <MoveTicker objects={objects} playing={motionPlaying} />
 
       {editable && (

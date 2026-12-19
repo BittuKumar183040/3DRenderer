@@ -142,6 +142,8 @@ const MAX_POSITION = 500;
 const MAX_SCALE = 50;
 const MIN_SCALE = 0.01;
 const MAX_SPIN_SPEED = 30;
+const MAX_SWING_ANGLE = Math.PI / 2;
+const MAX_SWING_PERIOD = 30;
 
 const PARAM_SCHEMA = {
   type: "object",
@@ -371,11 +373,29 @@ function normalizeAnimations(rawAnimations, nodes, warnings) {
     while (usedIds.has(id)) id = `${id}-${index + 1}`;
     usedIds.add(id);
 
-    animations.push({
+    const base = {
       id,
-      name: String(raw.name || "").trim() || `Spin ${index + 1}`,
+      name: String(raw.name || "").trim(),
       parts,
       pivot: vec3(raw.pivot, [0, 0, 0]),
+    };
+
+    if (raw.type === "swing") {
+      animations.push({
+        ...base,
+        name: base.name || `Swing ${index + 1}`,
+        type: "swing",
+        axis: SPIN_AXES.includes(raw.axis) ? raw.axis : "x",
+        angle: clamp(num(raw.angle, 0.5), 0.01, MAX_SWING_ANGLE),
+        period: clamp(num(raw.period, 2.4), 0.2, MAX_SWING_PERIOD),
+        phase: clamp(num(raw.phase, 0), -Math.PI * 2, Math.PI * 2),
+      });
+      return;
+    }
+
+    animations.push({
+      ...base,
+      name: base.name || `Spin ${index + 1}`,
       axis: SPIN_AXES.includes(raw.axis) ? raw.axis : "y",
       speed: clamp(num(raw.speed, 1), -MAX_SPIN_SPEED, MAX_SPIN_SPEED),
     });

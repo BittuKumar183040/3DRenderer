@@ -15,6 +15,7 @@ const CLONED_USER_DATA = [
   "studioCurve",
   "studioText",
   "studioSpin",
+  "studioSwing",
   "studioMotions",
   "studioMove",
 ];
